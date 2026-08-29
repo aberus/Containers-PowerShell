@@ -19,8 +19,10 @@ internal static class WslcRuntime
     // name and storage under <LocalAppData>\wslc\sessions\<name>. The CLI's
     // "wslc-cli" prefix is reserved by the service, so this module uses its own base.
     private const string DefaultSessionBaseName = "wslc-pwsh";
+
     private const string DefaultAdminSessionBaseName = "wslc-pwsh-admin";
-    private const string DefaultStorageSubPath = @"wslc\sessions";
+
+    private static readonly string DefaultStorageSubPath = Path.Combine("wslc", "sessions");
 
     private static readonly Lazy<string> ResolvedDefaultSessionName = new(ResolveDefaultSessionName);
 

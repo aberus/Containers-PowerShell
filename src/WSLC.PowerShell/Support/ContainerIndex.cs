@@ -16,7 +16,7 @@ namespace WSLC.PowerShell.Support;
 /// </summary>
 internal static class ContainerIndex
 {
-    private const string StateSubPath = @"WSLC.PowerShell\sessions";
+    private static readonly string StateSubPath = Path.Combine("WSLC.PowerShell", "sessions");
 
     // The index file doubles as its own lock, so a concurrent writer waits rather than
     // losing its entry.
