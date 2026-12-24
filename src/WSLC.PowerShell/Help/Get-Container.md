@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/Get-Container.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 08/29/2026
+ms.date: 09/30/2026
 PlatyPS schema version: 2024-05-01
 title: Get-Container
 ---
@@ -30,7 +30,7 @@ This cmdlet has no aliases.
 
 ## DESCRIPTION
 
-Returns the containers this module created or opened, including those created by an earlier PowerShell process, which are re-opened from the module’s own record. The WSLC SDK cannot enumerate a session’s containers, so a container created outside this module is only returned when it is named explicitly.
+Returns the containers of the sessions registered in this process and of the default session, including ones created by an earlier PowerShell process or by another client such as the wslc CLI. The WSLC SDK cannot enumerate a session’s containers, so they are listed from the WSLC service’s internal API, which this module supports for WSL 3.0.x only; with another WSL version nothing is listed, though a container can still be named explicitly. The default session is started for this when it has been used before. A named session has to be created or started in this process with New-ContainerSession or Start-ContainerSession, and a session held by another process is reported with a warning, since the SDK cannot open its containers.
 
 ## EXAMPLES
 

@@ -61,14 +61,10 @@ public class InvokeContainerImage : CreateContainerCmdlet
             var container = WslcSession.CreateContainer(settings);
             createdContainer = container;
 
-            // Auto-removed containers vanish when they exit, so don't track them.
-            if (!RemoveAutomatically)
-            {
-                WslcRuntime.RegisterContainer(
-                    WslcRuntime.GetSessionName(WslcSession),
-                    Name ?? container.Id,
-                    container);
-            }
+            WslcRuntime.AnnotateNewContainer(
+                WslcRuntime.GetSessionName(WslcSession),
+                Name,
+                container);
 
             if (Detach)
             {

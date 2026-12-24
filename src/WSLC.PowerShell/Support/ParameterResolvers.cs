@@ -8,20 +8,20 @@ namespace WSLC.PowerShell.Support;
 internal static class ParameterResolvers
 {
     /// <summary>
-    /// Uses either the list of container objects, or resolves the list of names/ids
-    /// against the containers tracked in the current process.
+    /// Uses either the list of container objects, or opens the list of names/ids from the
+    /// session.
     /// </summary>
     /// <param name="containers">The list of container objects to use.</param>
     /// <param name="idsOrNames">The list of container names or ids.</param>
     /// <param name="session">
-    /// Opens containers this process did not create. A factory, enumerated lazily, so that
-    /// resolving objects or already-tracked names never starts a session.
+    /// The session to open names/ids from. A factory, enumerated lazily, so that resolving
+    /// container objects never starts a session.
     /// </param>
     /// <returns>The containers to process.</returns>
     internal static IEnumerable<Container> GetContainers(
         Container[]? containers,
         string[]? idsOrNames,
-        Func<Session>? session = null)
+        Func<Session> session)
     {
         if (idsOrNames is { Length: > 0 })
         {
@@ -38,12 +38,12 @@ internal static class ParameterResolvers
     /// </summary>
     /// <param name="containers">The list of container objects to use.</param>
     /// <param name="idsOrNames">The list of container names or ids.</param>
-    /// <param name="session">Opens containers this process did not create.</param>
+    /// <param name="session">The session to open names/ids from.</param>
     /// <returns>The containers to process, each with a description.</returns>
     internal static IEnumerable<(string Description, Func<Container> Resolve)> GetContainerTargets(
         Container[]? containers,
         string[]? idsOrNames,
-        Func<Session>? session = null)
+        Func<Session> session)
     {
         if (idsOrNames is { Length: > 0 })
         {
@@ -67,28 +67,27 @@ internal static class ParameterResolvers
     }
 
     /// <summary>
-    /// Names a container by its tracked name and short id, so a prompt does not read as a
+    /// Names a container by its name and short id, so a prompt does not read as a
     /// 64 character hash.
     /// </summary>
     private static string Describe(Container container)
     {
         var name = WslcRuntime.GetContainerName(container);
         var shortId = Formatter.TruncateId(container.Id);
-        return name == container.Id ? shortId : $"{name} ({shortId})";
+        return name is null || name == container.Id ? shortId : $"{name} ({shortId})";
     }
 
     /// <summary>
-    /// Uses either the container object, or resolves the name/id against the containers
-    /// tracked in the current process.
+    /// Uses either the container object, or opens the name/id from the session.
     /// </summary>
     /// <param name="container">The container object to use.</param>
     /// <param name="idOrName">The container name or id.</param>
     /// <param name="session">
-    /// Opens a container this process did not create. A factory, so resolving a container
-    /// object never starts a session.
+    /// The session to open the name/id from. A factory, so resolving a container object never
+    /// starts a session.
     /// </param>
     /// <returns>The container to process.</returns>
-    internal static Container GetContainer(Container? container, string? idOrName, Func<Session>? session = null)
+    internal static Container GetContainer(Container? container, string? idOrName, Func<Session> session)
     {
         if (!string.IsNullOrEmpty(idOrName))
         {

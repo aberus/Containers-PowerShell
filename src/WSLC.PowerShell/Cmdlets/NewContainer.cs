@@ -27,9 +27,9 @@ public class NewContainer : CreateContainerCmdlet
 
             var settings = BuildContainerSettings(imageName);
             var container = WslcSession.CreateContainer(settings);
-            WslcRuntime.RegisterContainer(
+            WslcRuntime.AnnotateNewContainer(
                 WslcRuntime.GetSessionName(WslcSession),
-                Name ?? container.Id,
+                Name,
                 container);
             WriteObject(container);
         }

@@ -28,13 +28,13 @@ public static class Formatter
 
     public static string ContainerName(Container container)
     {
-        var name = WslcRuntime.GetContainerName(container);
+        var name = WslcRuntime.GetContainerName(container) ?? container.Id;
         return name == container.Id ? TruncateId(name) : name;
     }
 
     public static string ContainerSessionName(Container container)
     {
-        return WslcRuntime.GetContainerSessionName(WslcRuntime.GetContainerName(container)) ?? string.Empty;
+        return WslcRuntime.GetContainerSessionName(container) ?? string.Empty;
     }
 
     public static string ImageId(ImageInfo image)
@@ -48,10 +48,10 @@ public static class Formatter
         return WslcRuntime.TryGetSessionName(session, out var name) ? name : string.Empty;
     }
 
-    public static int SessionContainerCount(Session session)
+    public static string SessionContainerCount(Session session)
     {
-        return WslcRuntime.TryGetSessionName(session, out var name)
-            ? WslcRuntime.GetContainers(name).Length
-            : 0;
+        return WslcRuntime.TryGetSessionName(session, out var name) && WslcRuntime.CountContainers(name) is { } count
+            ? count.ToString()
+            : string.Empty;
     }
 }

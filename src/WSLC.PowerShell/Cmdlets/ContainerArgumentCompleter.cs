@@ -9,9 +9,9 @@ using WSLC.PowerShell.Support;
 namespace WSLC.PowerShell.Cmdlets;
 
 /// <summary>
-/// Completes container names and ids from the module's own record, which also covers
-/// containers created by an earlier PowerShell process. Completion never starts a session:
-/// the record is read from disk, so tab completion cannot boot a VM.
+/// Completes container names and ids from what the WSLC service lists for sessions that are
+/// already running, which covers containers created by an earlier PowerShell process or
+/// another client. Completion never starts a session, so tab completion cannot boot a VM.
 /// </summary>
 public class ContainerArgumentCompleter : IArgumentCompleter
 {

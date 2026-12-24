@@ -38,8 +38,9 @@ public class RemoveContainer : MultiContainerOperationCmdlet
 
             var container = resolve();
 
-            // A container deleted through another handle (another process, or an auto-removing
-            // run) only needs forgetting: its handle reports Deleted and rejects every call.
+            // A container object whose container was deleted through another handle (another
+            // process, or an auto-removing run) reports Deleted and rejects every call, so there
+            // is nothing left to remove.
             if (container.State != ContainerState.Deleted)
             {
                 try
@@ -48,11 +49,9 @@ public class RemoveContainer : MultiContainerOperationCmdlet
                 }
                 catch (Exception e) when (WslcRuntime.IsContainerGone(e))
                 {
-                    // Deleted in the meantime; forgetting it is all that is left.
+                    // Deleted in the meantime.
                 }
             }
-
-            WslcRuntime.RemoveContainer(container);
         }
 
         return Task.CompletedTask;

@@ -3,7 +3,9 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Management.Automation;
 using System.Security.Principal;
+using System.Threading;
 using Microsoft.WSL.Containers;
 
 namespace WSLC.PowerShell.Support;
@@ -40,22 +42,15 @@ internal static class WslcRuntime
         var baseName = elevated ? DefaultAdminSessionBaseName : DefaultSessionBaseName;
         return $"{baseName}-{Environment.UserName}";
     }
-    private static readonly ConcurrentDictionary<string, Session> Sessions = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<Session, string> SessionNames = new();
-    private static readonly ConcurrentDictionary<string, string> SessionStoragePaths = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, Container> Containers = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, string> ContainerSessions = new(StringComparer.OrdinalIgnoreCase);
 
-    public static Session RegisterSession(string name, Session session, string? storagePath = null)
+    // The SDK sessions this process started, by name. They cannot be reopened (the SDK has no
+    // way to join a running session) and a session ends with its object, so this is the only
+    // handle to them. Session has no name of its own, hence the name is kept as the key.
+    private static readonly ConcurrentDictionary<string, Session> Sessions = new(StringComparer.OrdinalIgnoreCase);
+
+    public static Session RegisterSession(string name, Session session)
     {
         Sessions[name] = session;
-        SessionNames[session] = name;
-
-        if (storagePath is not null)
-        {
-            SessionStoragePaths[name] = storagePath;
-        }
-
         return session;
     }
 
@@ -85,7 +80,7 @@ internal static class WslcRuntime
 
         var session = new Session(settings);
         session.Start();
-        return RegisterSession(resolvedName, session, settings.StoragePath);
+        return RegisterSession(resolvedName, session);
     }
 
     /// <summary>
@@ -128,13 +123,7 @@ internal static class WslcRuntime
 
     public static bool RemoveSession(string name, out Session? session)
     {
-        var removed = Sessions.TryRemove(name, out session);
-        if (removed && session is not null)
-        {
-            SessionNames.TryRemove(session, out _);
-        }
-
-        return removed;
+        return Sessions.TryRemove(name, out session);
     }
 
     public static Session[] GetSessions()
@@ -144,7 +133,7 @@ internal static class WslcRuntime
 
     public static string GetSessionName(Session session)
     {
-        if (SessionNames.TryGetValue(session, out var name))
+        if (TryGetSessionName(session, out var name))
         {
             return name;
         }
@@ -154,97 +143,95 @@ internal static class WslcRuntime
 
     public static bool TryGetSessionName(Session session, out string name)
     {
-        if (SessionNames.TryGetValue(session, out var found))
+        // A process holds a handful of sessions at most, so a scan beats keeping a reverse map.
+        foreach (var pair in Sessions)
         {
-            name = found;
-            return true;
+            if (pair.Value.Equals(session))
+            {
+                name = pair.Key;
+                return true;
+            }
         }
 
         name = string.Empty;
         return false;
     }
 
-    /// <summary>
-    /// The storage path a session was created with, recorded so another process can
-    /// reconnect to a session that does not use the default location.
-    /// </summary>
-    public static string? GetSessionStoragePath(string name)
-    {
-        return SessionStoragePaths.TryGetValue(name, out var storagePath) ? storagePath : null;
-    }
-
     private static void EnsureRegistered(Session session)
     {
-        if (!SessionNames.ContainsKey(session))
+        if (!TryGetSessionName(session, out _))
         {
             RegisterSession($"Session-{session.GetHashCode():x8}", session);
         }
     }
 
+    // Containers are not tracked: the service lists them and the SDK opens them on demand. A
+    // Container has only an id, so the name and session it was found under are attached to it
+    // as note properties. PowerShell keeps those with the object itself, so they follow it
+    // through the pipeline and into the format file.
+    public const string ContainerNameProperty = "Name";
+    public const string ContainerSessionNameProperty = "SessionName";
+
     /// <summary>
-    /// Tracks a container in this process and on disk, so Get-Container still lists it in
-    /// a new process.
+    /// Attaches the name and session a container is known by, for display and prompts.
     /// </summary>
-    public static Container RegisterContainer(string sessionName, string containerName, Container container)
+    private static Container Annotate(Container container, string sessionName, string name)
     {
-        TrackContainer(sessionName, containerName, container);
-        ContainerIndex.Add(sessionName, GetSessionStoragePath(sessionName), containerName, container.Id);
+        var properties = PSObject.AsPSObject(container).Properties;
+        SetNote(properties, ContainerNameProperty, name);
+        SetNote(properties, ContainerSessionNameProperty, sessionName);
         return container;
     }
 
-    /// <summary>
-    /// Tracks a container in this process only, for ones already recorded on disk.
-    /// </summary>
-    private static Container TrackContainer(string sessionName, string containerName, Container container)
+    private static void SetNote(PSMemberInfoCollection<PSPropertyInfo> properties, string name, string value)
     {
-        Containers[containerName] = container;
-        ContainerSessions[containerName] = sessionName;
-        return container;
-    }
-
-    public static bool TryGetContainer(string name, out Container? container)
-    {
-        return Containers.TryGetValue(name, out container);
+        if (properties[name] is { } existing)
+        {
+            existing.Value = value;
+        }
+        else
+        {
+            properties.Add(new PSNoteProperty(name, value));
+        }
     }
 
     /// <summary>
-    /// Resolves a container by name or id prefix, preferring ones tracked in this process.
-    /// Otherwise it is opened from <paramref name="session"/>, a factory so that a cache
-    /// hit never starts one.
+    /// The name attached to a container, or null for one this module did not create or open.
     /// </summary>
-    public static Container GetContainer(string nameOrId, Func<Session>? session = null)
+    public static string? GetContainerName(Container container)
     {
-        if (TryGetContainer(nameOrId, out var container) && container is not null)
-        {
-            return container;
-        }
+        return PSObject.AsPSObject(container).Properties[ContainerNameProperty]?.Value as string;
+    }
 
-        var matches = Containers.Values
-            .Where(c => c.Id.StartsWith(nameOrId, StringComparison.OrdinalIgnoreCase))
-            .Distinct()
-            .ToArray();
+    /// <summary>
+    /// The session attached to a container, or null for one this module did not create or open.
+    /// </summary>
+    public static string? GetContainerSessionName(Container container)
+    {
+        return PSObject.AsPSObject(container).Properties[ContainerSessionNameProperty]?.Value as string;
+    }
 
-        if (matches.Length > 1)
-        {
-            throw new InvalidOperationException($"WSLC container id prefix '{nameOrId}' is ambiguous.");
-        }
+    /// <summary>
+    /// Annotates a container this process just created with the name it was given, else the
+    /// one the service generated for it, else its id: the name it is listed by.
+    /// </summary>
+    public static Container AnnotateNewContainer(string sessionName, string? containerName, Container container)
+    {
+        return Annotate(container, sessionName, containerName ?? FindServiceName(sessionName, container.Id) ?? container.Id);
+    }
 
-        if (matches.Length == 1)
-        {
-            return matches[0];
-        }
-
-        if (session is null)
-        {
-            throw new InvalidOperationException($"WSLC container '{nameOrId}' was not found in the current PowerShell process.");
-        }
-
+    /// <summary>
+    /// Opens a container by name or id prefix from <paramref name="session"/>, a factory so
+    /// that the session is only started once a container is actually needed.
+    /// </summary>
+    public static Container GetContainer(string nameOrId, Func<Session> session)
+    {
         return OpenContainer(session(), nameOrId);
     }
 
     /// <summary>
-    /// Opens a container that exists in the session but is not tracked here, and tracks it.
-    /// Event output mode is what Start-Container -Attach and Wait-Container need.
+    /// Opens a container of the session by name or id prefix. Event output mode is what
+    /// Start-Container -Attach and Wait-Container need.
     /// </summary>
     public static Container OpenContainer(Session session, string nameOrId)
     {
@@ -266,45 +253,12 @@ internal static class WslcRuntime
                 $"WSLC container id prefix '{nameOrId}' is ambiguous in session '{sessionName}'.", e);
         }
 
-        // Prefer the recorded name so a container opened by id keeps displaying it;
-        // otherwise key by id unless the caller typed a name.
-        var key = ContainerIndex.FindName(sessionName, container.Id)
-            ?? (container.Id.StartsWith(nameOrId, StringComparison.OrdinalIgnoreCase)
-                ? container.Id
-                : nameOrId);
+        // Prefer the container's own name so one opened by id displays it; failing that, the
+        // id, unless the caller typed a name.
+        var name = FindServiceName(sessionName, container.Id)
+            ?? (container.Id.StartsWith(nameOrId, StringComparison.OrdinalIgnoreCase) ? container.Id : nameOrId);
 
-        return RegisterContainer(sessionName, key, container);
-    }
-
-    public static string GetContainerName(Container container)
-    {
-        foreach (var pair in Containers)
-        {
-            if (pair.Value.Equals(container))
-            {
-                return pair.Key;
-            }
-        }
-
-        return container.Id;
-    }
-
-    public static bool RemoveContainer(string name, out Container? container)
-    {
-        if (ContainerSessions.TryRemove(name, out var sessionName))
-        {
-            ContainerIndex.Remove(sessionName, name);
-        }
-
-        return Containers.TryRemove(name, out container);
-    }
-
-    public static void RemoveContainer(Container container)
-    {
-        foreach (var pair in Containers.Where(p => p.Value.Equals(container)).ToArray())
-        {
-            RemoveContainer(pair.Key, out _);
-        }
+        return Annotate(container, sessionName, name);
     }
 
     /// <summary>
@@ -316,119 +270,165 @@ internal static class WslcRuntime
         return e.HResult is (int)Error.ContainerNotFound or (int)Error.ContainerDeleted;
     }
 
+    // Reported once per process, so every Get-Container does not repeat it.
+    private static int reportedListingUnavailable;
+
     /// <summary>
-    /// Re-opens the containers recorded on disk, since the SDK cannot enumerate a session's.
-    /// Restores <paramref name="sessionName"/>, or every recorded session when it is null.
-    /// Containers the service no longer knows are dropped; other failures go to
-    /// <paramref name="warn"/>.
+    /// The containers the service lists for <paramref name="sessionName"/>, or for every
+    /// session registered in this process plus the default session when it is null, opened
+    /// and annotated. Only the default session is started for this, and only when it has
+    /// storage from earlier use. Problems go to <paramref name="warn"/>.
     /// </summary>
-    public static void RestoreContainers(string? sessionName = null, Action<string>? warn = null)
+    public static List<Container> GetContainers(string? sessionName = null, Action<string>? warn = null)
     {
-        ContainerIndex.SessionRecord[] records;
-        if (sessionName is null)
+        var containers = new List<Container>();
+        if (WslcServiceClient.Unavailable is { } reason)
         {
-            records = ContainerIndex.ReadAll();
-        }
-        else
-        {
-            var record = ContainerIndex.Read(sessionName);
-            records = record is null ? [] : [record];
-        }
-
-        foreach (var record in records)
-        {
-            RestoreContainers(record, warn);
-        }
-    }
-
-    private static void RestoreContainers(ContainerIndex.SessionRecord record, Action<string>? warn)
-    {
-        var missing = new List<string>();
-        Session? session = null;
-
-        foreach (var entry in record.Containers)
-        {
-            if (Containers.ContainsKey(entry.Name))
+            if (Interlocked.Exchange(ref reportedListingUnavailable, 1) == 0)
             {
-                continue;
+                warn?.Invoke($"{reason} Containers can still be used by name or id, but not listed.");
             }
 
-            // Opened lazily, so a session with nothing to restore is never started.
-            if (session is null)
+            return containers;
+        }
+
+        foreach (var name in GetListedSessionNames(sessionName))
+        {
+            AddSessionContainers(name, containers, warn);
+        }
+
+        return containers;
+    }
+
+    private static void AddSessionContainers(string sessionName, List<Container> containers, Action<string>? warn)
+    {
+        // Containers are only listed from a running session, and the SDK can only open them
+        // through a session of this process: the default one is started, if it has been used
+        // before; a named one has to have been created or started here.
+        if (!TryGetSession(sessionName, out var session) || session is null)
+        {
+            if (!string.Equals(sessionName, DefaultSessionName, StringComparison.OrdinalIgnoreCase))
             {
-                try
-                {
-                    session = GetOrCreateSession(
-                        record.SessionName,
-                        record.StoragePath is null ? null : new SessionSettings(record.SessionName, record.StoragePath));
-                }
-                catch (Exception e)
-                {
-                    warn?.Invoke($"WSLC session '{record.SessionName}' could not be opened: {e.Message}");
-                    return;
-                }
+                WarnUnopened(sessionName, "it was not created or started in this PowerShell process", warn);
+                return;
+            }
+
+            if (!File.Exists(Path.Combine(GetDefaultStoragePath(sessionName), "storage.vhdx")))
+            {
+                return;
             }
 
             try
             {
-                TrackContainer(record.SessionName, entry.Name, session.OpenContainer(entry.Id, ProcessOutputMode.Event));
-            }
-            catch (Exception e) when (IsContainerGone(e))
-            {
-                // Deleted from outside this module (or by an auto-removing run).
-                missing.Add(entry.Name);
+                session = GetOrCreateDefaultSession();
             }
             catch (Exception e)
             {
-                warn?.Invoke($"WSLC container '{entry.Name}' could not be opened in session '{record.SessionName}': {e.Message}");
+                // Most often ERROR_ALREADY_EXISTS: another process holds the session, and the
+                // SDK has no way to join it.
+                WarnUnopened(sessionName, $"it could not be started here: {FirstLine(e.Message)}", warn);
+                return;
             }
         }
 
-        ContainerIndex.RemoveRange(record.SessionName, missing);
+        if (!WslcServiceClient.TryListContainers(sessionName, out var entries, out var reason))
+        {
+            warn?.Invoke($"The containers of WSLC session '{sessionName}' could not be listed: {reason}");
+            return;
+        }
+
+        foreach (var entry in entries)
+        {
+            Container container;
+            try
+            {
+                container = session.OpenContainer(entry.Id, ProcessOutputMode.Event);
+            }
+            catch (Exception e) when (IsContainerGone(e))
+            {
+                // Deleted between listing and opening.
+                continue;
+            }
+            catch (Exception e)
+            {
+                warn?.Invoke($"WSLC container '{Describe(entry)}' could not be opened in session '{sessionName}': {FirstLine(e.Message)}");
+                continue;
+            }
+
+            containers.Add(Annotate(container, sessionName, entry.Name.Length > 0 ? entry.Name : entry.Id));
+        }
     }
 
     /// <summary>
-    /// The container names and ids known for a session — those tracked in this process plus
-    /// those only recorded on disk. Nothing is opened, so this is safe for tab completion.
+    /// The number of containers the service lists for a running session, or null when it
+    /// cannot tell.
+    /// </summary>
+    public static int? CountContainers(string sessionName)
+    {
+        return WslcServiceClient.TryListContainers(sessionName, out var entries, out _) ? entries.Count : null;
+    }
+
+    /// <summary>
+    /// The sessions whose containers are listed: the one named, or every session registered
+    /// in this process plus the default one.
+    /// </summary>
+    private static string[] GetListedSessionNames(string? sessionName)
+    {
+        return sessionName is not null
+            ? [sessionName]
+            : Sessions.Keys.Append(DefaultSessionName).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    /// <summary>
+    /// Warns about a session whose containers cannot be opened here, when it is running
+    /// elsewhere and actually has some.
+    /// </summary>
+    private static void WarnUnopened(string sessionName, string why, Action<string>? warn)
+    {
+        if (WslcServiceClient.TryListContainers(sessionName, out var entries, out _) && entries.Count > 0)
+        {
+            warn?.Invoke(
+                $"WSLC session '{sessionName}' has {entries.Count} container(s) ({string.Join(", ", entries.Select(Describe))}), " +
+                $"but they cannot be opened because {why.TrimEnd('.')}.");
+        }
+    }
+
+    // SDK errors repeat their message on several lines.
+    private static string FirstLine(string message)
+    {
+        return message.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? message;
+    }
+
+    private static string Describe(ServiceContainerEntry entry)
+    {
+        return entry.Name.Length > 0 ? entry.Name : Formatter.TruncateId(entry.Id);
+    }
+
+    /// <summary>
+    /// The name the service lists for a container, or null when it has none or listing is
+    /// unavailable.
+    /// </summary>
+    private static string? FindServiceName(string sessionName, string containerId)
+    {
+        if (!WslcServiceClient.TryListContainers(sessionName, out var entries, out _))
+        {
+            return null;
+        }
+
+        var name = entries.FirstOrDefault(e => string.Equals(e.Id, containerId, StringComparison.OrdinalIgnoreCase))?.Name;
+        return string.IsNullOrEmpty(name) ? null : name;
+    }
+
+    /// <summary>
+    /// The container names and ids the service lists for a session, or for every session
+    /// registered in this process plus the default one, as far as they are running. Nothing
+    /// is started or opened, so this is safe for tab completion.
     /// </summary>
     public static IEnumerable<(string Name, string Id)> GetContainerCandidates(string? sessionName = null)
     {
-        var tracked = Containers
-            .Where(p => sessionName is null ||
-                        string.Equals(GetContainerSessionName(p.Key), sessionName, StringComparison.OrdinalIgnoreCase))
-            .Select(p => (Name: p.Key, Id: p.Value.Id));
-
-        ContainerIndex.SessionRecord[] records;
-        if (sessionName is null)
-        {
-            records = ContainerIndex.ReadAll();
-        }
-        else
-        {
-            var record = ContainerIndex.Read(sessionName);
-            records = record is null ? [] : [record];
-        }
-
-        var recorded = records.SelectMany(r => r.Containers).Select(c => (c.Name, c.Id));
-
-        return tracked.Concat(recorded).DistinctBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
-    }
-
-    public static Container[] GetContainers(string? sessionName = null)
-    {
-        if (string.IsNullOrEmpty(sessionName))
-        {
-            return Containers.Values.ToArray();
-        }
-
-        return Containers
-            .Where(p => string.Equals(GetContainerSessionName(p.Key), sessionName, StringComparison.OrdinalIgnoreCase))
-            .Select(p => p.Value)
-            .ToArray();
-    }
-
-    public static string? GetContainerSessionName(string containerName)
-    {
-        return ContainerSessions.TryGetValue(containerName, out var sessionName) ? sessionName : null;
+        return GetListedSessionNames(sessionName)
+            .SelectMany(name => WslcServiceClient.TryListContainers(name, out var entries, out _) ? entries : [])
+            .Select(e => (Name: e.Name.Length > 0 ? e.Name : e.Id, e.Id))
+            .DistinctBy(c => c.Id, StringComparer.OrdinalIgnoreCase);
     }
 }
