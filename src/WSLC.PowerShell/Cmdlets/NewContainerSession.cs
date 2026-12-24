@@ -40,6 +40,14 @@ public class NewContainerSession : WslcCmdlet
     [Parameter]
     public SwitchParameter EnableGpu { get; set; }
 
+    /// <summary>
+    /// A hostname through which the session's containers reach services listening on the
+    /// Windows host's loopback interface. Off when omitted.
+    /// </summary>
+    [Parameter]
+    [ValidateNotNullOrEmpty]
+    public string? HostLoopback { get; set; }
+
     #endregion
 
     #region Overrides
@@ -50,7 +58,7 @@ public class NewContainerSession : WslcCmdlet
         // cmdlet is safe to run repeatedly (and in scripts that just need a session).
         if (WslcRuntime.TryGetSession(Name, out var existing) && existing is not null)
         {
-            if (StoragePath is not null || CpuCount.HasValue || MemoryMB.HasValue || EnableGpu)
+            if (StoragePath is not null || CpuCount.HasValue || MemoryMB.HasValue || EnableGpu || HostLoopback is not null)
             {
                 WriteWarning($"WSLC session '{Name}' already exists in this process; the requested settings were ignored.");
             }
@@ -82,6 +90,11 @@ public class NewContainerSession : WslcCmdlet
         if (EnableGpu)
         {
             settings.EnableGpu = true;
+        }
+
+        if (HostLoopback is not null)
+        {
+            settings.HostLoopback = HostLoopback;
         }
 
         WriteObject(WslcRuntime.GetOrCreateSession(Name, settings));

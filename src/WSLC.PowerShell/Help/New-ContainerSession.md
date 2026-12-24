@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/New-ContainerSession.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 08/29/2026
+ms.date: 12/25/2026
 PlatyPS schema version: 2024-05-01
 title: New-ContainerSession
 ---
@@ -21,8 +21,8 @@ Creates a WSLC session, or returns the one already registered under that name.
 
 ```
 New-ContainerSession [[-Name] <string>] [[-StoragePath] <string>] [-CpuCount <uint>]
- [-MemoryMB <uint>] [-EnableGpu] [-Session <Session>] [-SessionName <string>] [-WhatIf] [-Confirm]
- [<CommonParameters>]
+ [-MemoryMB <uint>] [-EnableGpu] [-HostLoopback <string>] [-Session <Session>]
+ [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## ALIASES
@@ -49,6 +49,14 @@ Creates a named session with four processors
 
 ```powershell
 PS C:\> New-WslcContainerSession -Name build -CpuCount 4 -MemoryMB 8192
+```
+
+### Example 3
+
+Creates a session whose containers reach the Windows host’s loopback services as "host.internal"
+
+```powershell
+PS C:\> New-WslcContainerSession -Name dev -HostLoopback host.internal
 ```
 
 ## PARAMETERS
@@ -102,6 +110,27 @@ Gives the session’s virtual machine access to the host GPU.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -HostLoopback
+
+A hostname through which the session’s containers can reach services listening on the Windows host’s loopback interface (127.0.0.1). Containers cannot reach them when it is omitted. Requires WSL 3.0.5 or later.
+
+```yaml
+Type: System.String
 DefaultValue: ''
 SupportsWildcards: false
 Aliases: []
