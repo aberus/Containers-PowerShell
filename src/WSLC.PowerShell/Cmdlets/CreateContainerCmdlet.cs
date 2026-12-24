@@ -97,6 +97,16 @@ public abstract class CreateContainerCmdlet : ImageOperationCmdlet
     [ValidateNotNullOrEmpty]
     public string? WorkingDirectory { get; set; }
 
+    /// <summary>
+    /// Keep the standard input of the container's init process open, like
+    /// `wslc container create --interactive`. Without it the process reads end of file
+    /// straight away.
+    /// </summary>
+    [Parameter(ParameterSetName = CommonParameterSetNames.Default)]
+    [Parameter(ParameterSetName = CommonParameterSetNames.ImageObject)]
+    [Alias("Interactive")]
+    public SwitchParameter Input { get; set; }
+
     #endregion
 
     /// <summary>
@@ -131,7 +141,8 @@ public abstract class CreateContainerCmdlet : ImageOperationCmdlet
 
         var initProcess = new ProcessSettings
         {
-            OutputMode = ProcessOutputMode.Event
+            OutputMode = ProcessOutputMode.Event,
+            EnableStandardInput = Input
         };
 
         if (Command is { Length: > 0 })

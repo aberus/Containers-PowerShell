@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Types>
+	<Type>
+		<Name>Microsoft.WSL.Containers.Process</Name>
+		<Members>
+			<!-- GetInputStream() hands script a WinRT stream it cannot convert, so this wraps it
+			     as a System.IO.Stream. The process needs -Input and must have been started. -->
+			<CodeMethod>
+				<Name>OpenStandardInput</Name>
+				<CodeReference>
+					<TypeName>WSLC.PowerShell.Support.ProcessStreams</TypeName>
+					<MethodName>OpenStandardInput</MethodName>
+				</CodeReference>
+			</CodeMethod>
+		</Members>
+	</Type>
+</Types>

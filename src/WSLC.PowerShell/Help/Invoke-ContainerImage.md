@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/Invoke-ContainerImage.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 08/29/2026
+ms.date: 09/29/2026
 PlatyPS schema version: 2024-05-01
 title: Invoke-ContainerImage
 ---
@@ -23,7 +23,7 @@ Creates a container from an image and starts it.
 Invoke-ContainerImage [-ImageIdOrName] <string[]> [[-Command] <string[]>] [-RemoveAutomatically]
  [-PassThru] [-Detach] [-Name <string>] [-Publish <string[]>] [-Environment <string[]>]
  [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>] [-Hostname <string>]
- [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-Session <Session>]
+ [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-Input] [-Session <Session>]
  [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
@@ -33,7 +33,7 @@ Invoke-ContainerImage [-ImageIdOrName] <string[]> [[-Command] <string[]>] [-Remo
 Invoke-ContainerImage [-Image] <ImageInfo[]> [[-Command] <string[]>] [-RemoveAutomatically]
  [-PassThru] [-Detach] [-Name <string>] [-Publish <string[]>] [-Environment <string[]>]
  [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>] [-Hostname <string>]
- [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-Session <Session>]
+ [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-Input] [-Session <Session>]
  [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
@@ -61,6 +61,14 @@ Starts a detached container publishing port 8080
 
 ```powershell
 PS C:\> Invoke-WslcContainerImage nginx -Name web -Publish 8080:80 -Detach
+```
+
+### Example 3
+
+Runs a shell that reads commands typed at the console; end it with `exit`, or Ctrl+Z and Enter
+
+```powershell
+PS C:\> Invoke-WslcContainerImage alpine -RemoveAutomatically -Input -- sh
 ```
 
 ## PARAMETERS
@@ -280,6 +288,34 @@ ParameterSets:
   Position: 0
   IsRequired: true
   ValueFromPipeline: true
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -Input
+
+Keeps the standard input of the container's init process open, like `wslc container create --interactive`. Without it the process reads end of file straight away, which is the default since Microsoft.WSL.Containers 3.0. Unless -Detach is given, PowerShell's standard input is copied to the container until end of file or until the init process exits. This is the standard input of the PowerShell process (the console, or whatever was redirected into pwsh), not pipeline input.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: ''
+SupportsWildcards: false
+Aliases:
+- Interactive
+ParameterSets:
+- Name: Default
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+- Name: ImageObject
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false
 DontShow: false

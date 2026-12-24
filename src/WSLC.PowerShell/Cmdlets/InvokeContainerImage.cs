@@ -81,7 +81,8 @@ public class InvokeContainerImage : CreateContainerCmdlet
                     data => Host.UI.Write(Encoding.UTF8.GetString(data)),
                     data => Host.UI.Write(Encoding.UTF8.GetString(data)),
                     container.Start,
-                    CmdletCancellationToken);
+                    CmdletCancellationToken,
+                    forwardInput: Input);
             }
 
             if (PassThru)

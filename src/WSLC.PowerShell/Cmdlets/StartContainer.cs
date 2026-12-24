@@ -22,6 +22,16 @@ public class StartContainer : MultiContainerOperationCmdlet
     public SwitchParameter Attach { get; set; }
 
     /// <summary>
+    /// With -Attach, copy the PowerShell process's standard input (not pipeline input) to
+    /// the container's init process,
+    /// like `wslc container start --attach --interactive`. The container must have been
+    /// created with -Input.
+    /// </summary>
+    [Parameter]
+    [Alias("Interactive")]
+    public SwitchParameter Input { get; set; }
+
+    /// <summary>
     /// If specified, the resulting container object will be output after it has finished
     /// starting.
     /// </summary>
@@ -49,7 +59,8 @@ public class StartContainer : MultiContainerOperationCmdlet
                     data => Host.UI.Write(Encoding.UTF8.GetString(data)),
                     data => Host.UI.Write(Encoding.UTF8.GetString(data)),
                     container.Start,
-                    CmdletCancellationToken);
+                    CmdletCancellationToken,
+                    forwardInput: Input);
             }
             else
             {

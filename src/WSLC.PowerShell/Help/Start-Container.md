@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/Start-Container.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 08/29/2026
+ms.date: 09/29/2026
 PlatyPS schema version: 2024-05-01
 title: Start-Container
 ---
@@ -20,14 +20,14 @@ Starts a container.
 ### Default (Default)
 
 ```
-Start-Container [-ContainerIdOrName] <string[]> [-Attach] [-PassThru] [-Session <Session>]
+Start-Container [-ContainerIdOrName] <string[]> [-Attach] [-Input] [-PassThru] [-Session <Session>]
  [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ContainerObject
 
 ```
-Start-Container [-Container] <Container[]> [-Attach] [-PassThru] [-Session <Session>]
+Start-Container [-Container] <Container[]> [-Attach] [-Input] [-PassThru] [-Session <Session>]
  [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
@@ -139,6 +139,28 @@ ParameterSets:
   Position: 0
   IsRequired: true
   ValueFromPipeline: true
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -Input
+
+With -Attach, copies PowerShell's standard input to the container's init process until end of file or until the process exits, like `wslc container start --attach --interactive`. This is the standard input of the PowerShell process (the console, or whatever was redirected into pwsh), not pipeline input. The container must have been created with -Input.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: ''
+SupportsWildcards: false
+Aliases:
+- Interactive
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false
 DontShow: false

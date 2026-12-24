@@ -57,6 +57,7 @@
   <ItemGroup>
     <Content Include="WSLC.psd1" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="WSLC.Format.ps1xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="WSLC.Types.ps1xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

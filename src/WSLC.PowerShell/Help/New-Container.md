@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/New-Container.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 08/29/2026
+ms.date: 09/29/2026
 PlatyPS schema version: 2024-05-01
 title: New-Container
 ---
@@ -23,8 +23,8 @@ Creates a new container from an image.
 New-Container [-ImageIdOrName] <string[]> [[-Command] <string[]>] [-Name <string>]
  [-Publish <string[]>] [-Environment <string[]>] [-Volume <string[]>]
  [-NetworkingMode <ContainerNetworkingMode>] [-Hostname <string>] [-Domainname <string>]
- [-EnableGpu] [-WorkingDirectory <string>] [-Session <Session>] [-SessionName <string>] [-WhatIf]
- [-Confirm] [<CommonParameters>]
+ [-EnableGpu] [-WorkingDirectory <string>] [-Input] [-Session <Session>] [-SessionName <string>]
+ [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImageObject
@@ -32,7 +32,7 @@ New-Container [-ImageIdOrName] <string[]> [[-Command] <string[]>] [-Name <string
 ```
 New-Container [-Image] <ImageInfo[]> [[-Command] <string[]>] [-Name <string>] [-Publish <string[]>]
  [-Environment <string[]>] [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>]
- [-Hostname <string>] [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>]
+ [-Hostname <string>] [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-Input]
  [-Session <Session>] [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
@@ -60,6 +60,17 @@ Creates a container with a published port and a bind mount
 
 ```powershell
 PS C:\> New-WslcContainer nginx -Name web -Publish 8080:80 -Volume C:\site:/usr/share/nginx/html:ro
+```
+
+### Example 3
+
+Creates a container whose init process reads a line from the console, then starts it attached
+
+```powershell
+PS C:\> $c = New-WslcContainer alpine -Input -- sh -c 'read name; echo "hello $name"'
+PS C:\> Start-WslcContainer $c -Attach -Input
+world
+hello world
 ```
 
 ## PARAMETERS
@@ -258,6 +269,34 @@ ParameterSets:
   Position: 0
   IsRequired: true
   ValueFromPipeline: true
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -Input
+
+Keeps the standard input of the container's init process open, like `wslc container create --interactive`. Without it the process reads end of file straight away, which is the default since Microsoft.WSL.Containers 3.0. Attach to it with `Start-Container -Attach -Input`, or write to `$container.InitProcess.OpenStandardInput()` once it has started.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: ''
+SupportsWildcards: false
+Aliases:
+- Interactive
+ParameterSets:
+- Name: Default
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+- Name: ImageObject
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false
 DontShow: false

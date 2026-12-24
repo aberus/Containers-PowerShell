@@ -43,7 +43,9 @@ PowerShellVersion = '5.1'
 # DotNetFrameworkVersion = ''
 
 # Type files (.ps1xml) to be loaded when importing this module
-# TypesToProcess = 'WSLC.Types.ps1xml'
+TypesToProcess = @(
+    'WSLC.Types.ps1xml'
+)
 
 # Format files (.ps1xml) to be loaded when importing this module
 FormatsToProcess = @(

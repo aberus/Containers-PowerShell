@@ -51,6 +51,17 @@ public class StartContainerProcess : SingleContainerOperationCmdlet
     [ValidateNotNullOrEmpty]
     public string[]? Environment { get; set; }
 
+    /// <summary>
+    /// Keep the process's standard input open, like `wslc container exec --interactive`.
+    /// Attached, the PowerShell process's standard input (the console, or what was
+    /// redirected into pwsh; not pipeline input) is copied to it; detached, write to the
+    /// stream from the output process's OpenStandardInput(). Without it the process reads
+    /// end of file straight away.
+    /// </summary>
+    [Parameter]
+    [Alias("Interactive")]
+    public SwitchParameter Input { get; set; }
+
     #endregion
 
     #region Overrides
@@ -68,7 +79,8 @@ public class StartContainerProcess : SingleContainerOperationCmdlet
         var settings = new ProcessSettings
         {
             CommandLine = Command,
-            OutputMode = Detached ? ProcessOutputMode.Discard : ProcessOutputMode.Event
+            OutputMode = Detached ? ProcessOutputMode.Discard : ProcessOutputMode.Event,
+            EnableStandardInput = Input
         };
 
         if (WorkingDirectory is not null)
@@ -107,7 +119,8 @@ public class StartContainerProcess : SingleContainerOperationCmdlet
                 data => Host.UI.Write(Encoding.UTF8.GetString(data)),
                 data => Host.UI.Write(Encoding.UTF8.GetString(data)),
                 process.Start,
-                CmdletCancellationToken);
+                CmdletCancellationToken,
+                forwardInput: Input);
 
             WriteVerbose("Exit Code: " + exitCode);
         }
