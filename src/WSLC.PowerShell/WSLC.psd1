@@ -13,7 +13,7 @@ RootModule = 'WSLC.PowerShell.dll'
 ModuleVersion = '3.1.0'
 
 # Supported PSEditions
-CompatiblePSEditions = @('Core', 'Desktop')
+CompatiblePSEditions = @('Core')
 
 # ID used to uniquely identify this module
 GUID = '278c74c6-9601-4c73-b3d4-90391b95ce10'
@@ -31,7 +31,7 @@ Copyright = 'Copyright (c) Microsoft Corporation.'
 Description = 'This package contains PowerShell cmdlets for Microsoft.WSL.Containers.'
 
 # Minimum version of the PowerShell engine required by this module
-PowerShellVersion = '5.1'
+PowerShellVersion = '7.6'
 
 # Name of the PowerShell host required by this module
 # PowerShellHostName = ''

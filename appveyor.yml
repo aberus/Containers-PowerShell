@@ -3,7 +3,7 @@ pull_requests:
   do_not_increment_build_number: true
 image: WMF 5
 environment:
-  # The WSLC module targets net8.0-windows10.0.19041.0 and needs the Microsoft.WSL.Containers
+  # The WSLC module targets net10.0-windows10.0.19041.0 and needs the Microsoft.WSL.Containers
   # SDK, neither of which this image provides. Set to true once the image can build it.
   build_wslc: false
 init:
