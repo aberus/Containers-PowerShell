@@ -20,14 +20,14 @@ internal sealed record ServiceContainerEntry(string Name, string Id, string Imag
 /// That API is internal to WSL and unversioned. Between 2.9.9 and 3.0.0 ListContainers moved
 /// one vtable slot and WSLCContainerEntry changed layout under the same IIDs, so calling it
 /// against a service whose layout has not been checked could invoke the wrong method. The
-/// definitions below are transcribed from src/windows/service/inc/wslc.idl at tag 3.0.1
-/// (identical at 3.0.0), and the client refuses any service outside
-/// <see cref="VerifiedMajor"/>.<see cref="VerifiedMinor"/>.
+/// definitions below are transcribed from src/windows/service/inc/wslc.idl at tag 3.1.0
+/// (the parts used here are identical since 3.0.0), and the client refuses any service outside
+/// the 3.0.x to 3.1.x range.
 /// </remarks>
 internal static class WslcServiceClient
 {
     private const uint VerifiedMajor = 3;
-    private const uint VerifiedMinor = 0;
+    private const uint MaxVerifiedMinor = 1;
 
     private static readonly Guid CLSID_WSLCSessionManager = new("a9b7a1b9-0671-405c-95f1-e0612cb4ce8f");
 
@@ -141,9 +141,9 @@ internal static class WslcServiceClient
         try
         {
             Marshal.ThrowExceptionForHR(manager.GetVersion(out var version));
-            return version.Major == VerifiedMajor && version.Minor == VerifiedMinor
+            return version.Major == VerifiedMajor && version.Minor <= MaxVerifiedMinor
                 ? null
-                : $"Listing containers relies on an internal WSL API verified only for WSL {VerifiedMajor}.{VerifiedMinor}.x, and this is WSL {version.Major}.{version.Minor}.{version.Revision}.";
+                : $"Listing containers relies on an internal WSL API verified only for WSL {VerifiedMajor}.0.x to {VerifiedMajor}.{MaxVerifiedMinor}.x, and this is WSL {version.Major}.{version.Minor}.{version.Revision}.";
         }
         catch (Exception e)
         {
@@ -196,7 +196,7 @@ internal static class WslcServiceClient
         return Encoding.UTF8.GetString(buffer, 0, length < 0 ? buffer.Length : length);
     }
 
-    #region wslc.idl (tag 3.0.1)
+    #region wslc.idl (tag 3.1.0)
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WSLCVersion

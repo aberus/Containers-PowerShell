@@ -3,11 +3,11 @@
   <PropertyGroup>
     <Description>WSLC Cmdlet Library</Description>
     <Version>1.0.0</Version>
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Platforms>x64;ARM64</Platforms>
-    <WSLCPackageVersion>3.0.1</WSLCPackageVersion>
+    <WSLCPackageVersion>3.1.0</WSLCPackageVersion>
     <WSLCPackageRoot>$(NuGetPackageRoot)microsoft.wsl.containers\$(WSLCPackageVersion)\</WSLCPackageRoot>
     <WindowsSdkPackageVersion>10.0.26100.81</WindowsSdkPackageVersion>
     <CsWinRTWindowsMetadata>$(NuGetPackageRoot)microsoft.windows.sdk.net.ref\10.0.26100.81\winmd</CsWinRTWindowsMetadata>
@@ -29,8 +29,7 @@
     <PlatformTarget>$(WSLCSDK_Platform)</PlatformTarget>
   </PropertyGroup>
 
-  <Target Name="WslcValidatePlatform" BeforeTargets="PrepareForBuild"
-          Condition="'$(WSLCSDK_Platform)' != 'x64' and '$(WSLCSDK_Platform)' != 'arm64'">
+  <Target Name="WslcValidatePlatform" BeforeTargets="PrepareForBuild" Condition="'$(WSLCSDK_Platform)' != 'x64' and '$(WSLCSDK_Platform)' != 'arm64'">
     <Error Text="wslcsdk.dll is only published for x64 and arm64, but this build resolved '$(WSLCSDK_Platform)' (Platform='$(Platform)', RuntimeIdentifier='$(RuntimeIdentifier)')." />
   </Target>
 
