@@ -43,6 +43,22 @@ public static class Formatter
         return id is null ? string.Empty : TruncateId(id);
     }
 
+    public static string NetworkSubnet(NetworkInfo network)
+    {
+        var subnets = new List<string>();
+        if (network.IPv4Subnet is { } ipv4)
+        {
+            subnets.Add($"{ipv4.RawName}/{network.IPv4SubnetPrefixLength}");
+        }
+
+        if (network.IPv6Subnet is { } ipv6)
+        {
+            subnets.Add($"{ipv6.RawName}/{network.IPv6SubnetPrefixLength}");
+        }
+
+        return string.Join(", ", subnets);
+    }
+
     public static string SessionName(Session session)
     {
         return WslcRuntime.TryGetSessionName(session, out var name) ? name : string.Empty;

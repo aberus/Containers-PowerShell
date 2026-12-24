@@ -54,12 +54,15 @@ FormatsToProcess = @(
 
 # Cmdlets to export from this module
 CmdletsToExport = @(
+    'Connect-ContainerNet',
     'Connect-ContainerRegistry',
+    'Disconnect-ContainerNet',
     'Disconnect-ContainerRegistry',
     'Get-ContainerSession',
     'Get-Container',
     'Get-ContainerDetail',
     'Get-ContainerImage',
+    'Get-ContainerNet',
     'Get-ContainerComponent',
     'Get-ContainerVersion',
     'Add-ContainerImageTag',
@@ -67,10 +70,12 @@ CmdletsToExport = @(
     'Install-ContainerFeature',
     'Invoke-ContainerImage',
     'New-Container',
+    'New-ContainerNet',
     'New-ContainerSession',
     'New-ContainerVolume',
     'Remove-Container',
     'Remove-ContainerImage',
+    'Remove-ContainerNet',
     'Remove-ContainerVolume',
     'Request-ContainerImage',
     'Start-Container',

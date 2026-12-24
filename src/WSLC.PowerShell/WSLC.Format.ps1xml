@@ -98,6 +98,50 @@
 			</TableControl>
 		</View>
 		<View>
+			<Name>ContainerNetwork</Name>
+			<ViewSelectedBy>
+				<TypeName>Microsoft.WSL.Containers.NetworkInfo</TypeName>
+			</ViewSelectedBy>
+			<TableControl>
+				<TableHeaders>
+					<TableColumnHeader>
+						<Label>Id</Label>
+						<Width>12</Width>
+					</TableColumnHeader>
+					<TableColumnHeader>
+						<Label>Name</Label>
+						<Width>30</Width>
+					</TableColumnHeader>
+					<TableColumnHeader>
+						<Label>Driver</Label>
+						<Width>10</Width>
+					</TableColumnHeader>
+					<TableColumnHeader>
+						<Label>Subnet</Label>
+						<Width>40</Width>
+					</TableColumnHeader>
+				</TableHeaders>
+				<TableRowEntries>
+					<TableRowEntry>
+						<TableColumnItems>
+							<TableColumnItem>
+								<ScriptBlock>[WSLC.PowerShell.Support.Formatter]::TruncateId($_.Id)</ScriptBlock>
+							</TableColumnItem>
+							<TableColumnItem>
+								<PropertyName>Name</PropertyName>
+							</TableColumnItem>
+							<TableColumnItem>
+								<PropertyName>Driver</PropertyName>
+							</TableColumnItem>
+							<TableColumnItem>
+								<ScriptBlock>[WSLC.PowerShell.Support.Formatter]::NetworkSubnet($_)</ScriptBlock>
+							</TableColumnItem>
+						</TableColumnItems>
+					</TableRowEntry>
+				</TableRowEntries>
+			</TableControl>
+		</View>
+		<View>
 			<Name>ContainerSession</Name>
 			<ViewSelectedBy>
 				<TypeName>Microsoft.WSL.Containers.Session</TypeName>

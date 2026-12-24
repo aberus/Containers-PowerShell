@@ -19,6 +19,8 @@ internal static class CommonParameterSetNames
     public const string ContainerObject = "ContainerObject";
     public const string ImageObject = "ImageObject";
     public const string SessionObject = "SessionObject";
+    public const string NetworkObject = "NetworkObject";
+    public const string NetworkName = "NetworkName";
 }
 
 public abstract class WslcCmdlet : PSCmdlet

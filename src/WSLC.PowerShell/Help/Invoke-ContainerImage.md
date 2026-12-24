@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/Invoke-ContainerImage.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 09/29/2026
+ms.date: 12/25/2026
 PlatyPS schema version: 2024-05-01
 title: Invoke-ContainerImage
 ---
@@ -22,9 +22,11 @@ Creates a container from an image and starts it.
 ```
 Invoke-ContainerImage [-ImageIdOrName] <string[]> [[-Command] <string[]>] [-RemoveAutomatically]
  [-PassThru] [-Detach] [-Name <string>] [-Publish <string[]>] [-Environment <string[]>]
- [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>] [-Hostname <string>]
- [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-Input] [-Session <Session>]
- [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>] [-Network <string[]>]
+ [-NetworkAlias <string[]>] [-IPv4Address <string>] [-IPv6Address <string>] [-Hostname <string>]
+ [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-CapAdd <string[]>]
+ [-CapDrop <string[]>] [-Input] [-Session <Session>] [-SessionName <string>] [-WhatIf] [-Confirm]
+ [<CommonParameters>]
 ```
 
 ### ImageObject
@@ -32,9 +34,11 @@ Invoke-ContainerImage [-ImageIdOrName] <string[]> [[-Command] <string[]>] [-Remo
 ```
 Invoke-ContainerImage [-Image] <ImageInfo[]> [[-Command] <string[]>] [-RemoveAutomatically]
  [-PassThru] [-Detach] [-Name <string>] [-Publish <string[]>] [-Environment <string[]>]
- [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>] [-Hostname <string>]
- [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-Input] [-Session <Session>]
- [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>] [-Network <string[]>]
+ [-NetworkAlias <string[]>] [-IPv4Address <string>] [-IPv6Address <string>] [-Hostname <string>]
+ [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-CapAdd <string[]>]
+ [-CapDrop <string[]>] [-Input] [-Session <Session>] [-SessionName <string>] [-WhatIf] [-Confirm]
+ [<CommonParameters>]
 ```
 
 ## ALIASES
@@ -71,7 +75,69 @@ Runs a shell that reads commands typed at the console; end it with `exit`, or Ct
 PS C:\> Invoke-WslcContainerImage alpine -RemoveAutomatically -Input -- sh
 ```
 
+### Example 4
+
+Runs a container on a user-defined network with an added capability
+
+```powershell
+PS C:\> Invoke-WslcContainerImage alpine -RemoveAutomatically -Network backend -CapAdd NET_ADMIN -- ip link
+```
+
 ## PARAMETERS
+
+### -CapAdd
+
+Linux capabilities to add to the container, such as NET_ADMIN, like `wslc container create --cap-add`. Computer policy can block additions. Requires WSL 3.1.0 or later.
+
+```yaml
+Type: System.String[]
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: Default
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+- Name: ImageObject
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -CapDrop
+
+Linux capabilities to drop from the container, such as CHOWN, like `wslc container create --cap-drop`. Requires WSL 3.1.0 or later.
+
+```yaml
+Type: System.String[]
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: Default
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+- Name: ImageObject
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
 
 ### -Command
 
@@ -323,6 +389,60 @@ AcceptedValues: []
 HelpMessage: ''
 ```
 
+### -IPv4Address
+
+The container’s static IPv4 address on the first network given with -Network, like `wslc container create --ip`. Only user-defined networks support static addresses.
+
+```yaml
+Type: System.String
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: Default
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+- Name: ImageObject
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -IPv6Address
+
+The container’s static IPv6 address on the first network given with -Network, which must have been created with -EnableIPv6.
+
+```yaml
+Type: System.String
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: Default
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+- Name: ImageObject
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
 ### -Name
 
 The name to give the new container. Defaults to the container id.
@@ -350,9 +470,63 @@ AcceptedValues: []
 HelpMessage: ''
 ```
 
+### -Network
+
+The networks to connect the container to, like `wslc container create --network`: names, ids, unique id prefixes, or the objects Get-ContainerNet returns. The first is the primary network. Cannot be combined with -NetworkingMode.
+
+```yaml
+Type: System.String[]
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: Default
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+- Name: ImageObject
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -NetworkAlias
+
+Extra DNS names for the container on the first network given with -Network, like `wslc container create --network-alias`. Only user-defined networks support aliases.
+
+```yaml
+Type: System.String[]
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: Default
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+- Name: ImageObject
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
 ### -NetworkingMode
 
-The networking mode for the container. Defaults to Bridged, matching the wslc CLI; the SDK’s own default of None would reject published ports.
+The networking mode for the container. Defaults to Bridged, matching the wslc CLI; the SDK’s own default of None would reject published ports. To use user-defined networks, give -Network instead.
 
 ```yaml
 Type: Microsoft.WSL.Containers.ContainerNetworkingMode

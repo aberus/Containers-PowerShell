@@ -4,6 +4,7 @@ using System.Management.Automation;
 using Microsoft.WSL.Containers;
 using System.Collections.Generic;
 using Windows.Networking;
+using WSLC.PowerShell.Support;
 
 namespace WSLC.PowerShell.Cmdlets;
 
@@ -66,6 +67,43 @@ public abstract class CreateContainerCmdlet : ImageOperationCmdlet
     public ContainerNetworkingMode NetworkingMode { get; set; } = ContainerNetworkingMode.Bridged;
 
     /// <summary>
+    /// The networks to connect the container to, by name, id, id prefix or network object. The
+    /// first is the primary network. Replaces -NetworkingMode.
+    /// </summary>
+    [Parameter(ParameterSetName = CommonParameterSetNames.Default)]
+    [Parameter(ParameterSetName = CommonParameterSetNames.ImageObject)]
+    [ValidateNotNullOrEmpty]
+    [NetworkNameTransformation]
+    [ArgumentCompleter(typeof(NetworkArgumentCompleter))]
+    public string[]? Network { get; set; }
+
+    /// <summary>
+    /// Extra DNS names for the container on the first -Network, like
+    /// `wslc container create --network-alias`.
+    /// </summary>
+    [Parameter(ParameterSetName = CommonParameterSetNames.Default)]
+    [Parameter(ParameterSetName = CommonParameterSetNames.ImageObject)]
+    [ValidateNotNullOrEmpty]
+    public string[]? NetworkAlias { get; set; }
+
+    /// <summary>
+    /// The container's static IPv4 address on the first -Network, like
+    /// `wslc container create --ip`.
+    /// </summary>
+    [Parameter(ParameterSetName = CommonParameterSetNames.Default)]
+    [Parameter(ParameterSetName = CommonParameterSetNames.ImageObject)]
+    [ValidateNotNullOrEmpty]
+    public string? IPv4Address { get; set; }
+
+    /// <summary>
+    /// The container's static IPv6 address on the first -Network.
+    /// </summary>
+    [Parameter(ParameterSetName = CommonParameterSetNames.Default)]
+    [Parameter(ParameterSetName = CommonParameterSetNames.ImageObject)]
+    [ValidateNotNullOrEmpty]
+    public string? IPv6Address { get; set; }
+
+    /// <summary>
     /// The container's hostname, like `wslc container create --hostname`.
     /// </summary>
     [Parameter(ParameterSetName = CommonParameterSetNames.Default)]
@@ -98,6 +136,22 @@ public abstract class CreateContainerCmdlet : ImageOperationCmdlet
     public string? WorkingDirectory { get; set; }
 
     /// <summary>
+    /// Linux capabilities to add, like `wslc container create --cap-add`.
+    /// </summary>
+    [Parameter(ParameterSetName = CommonParameterSetNames.Default)]
+    [Parameter(ParameterSetName = CommonParameterSetNames.ImageObject)]
+    [ValidateNotNullOrEmpty]
+    public string[]? CapAdd { get; set; }
+
+    /// <summary>
+    /// Linux capabilities to drop, like `wslc container create --cap-drop`.
+    /// </summary>
+    [Parameter(ParameterSetName = CommonParameterSetNames.Default)]
+    [Parameter(ParameterSetName = CommonParameterSetNames.ImageObject)]
+    [ValidateNotNullOrEmpty]
+    public string[]? CapDrop { get; set; }
+
+    /// <summary>
     /// Keep the standard input of the container's init process open, like
     /// `wslc container create --interactive`. Without it the process reads end of file
     /// straight away.
@@ -114,10 +168,18 @@ public abstract class CreateContainerCmdlet : ImageOperationCmdlet
     /// </summary>
     protected ContainerSettings BuildContainerSettings(string imageName)
     {
-        var settings = new ContainerSettings(imageName)
+        var settings = new ContainerSettings(imageName);
+        SetNetworking(settings);
+
+        if (CapAdd is { Length: > 0 })
         {
-            NetworkingMode = NetworkingMode
-        };
+            settings.CapabilityAdditions = CapAdd;
+        }
+
+        if (CapDrop is { Length: > 0 })
+        {
+            settings.CapabilityDrops = CapDrop;
+        }
 
         if (!string.IsNullOrEmpty(Name))
         {
@@ -200,6 +262,34 @@ public abstract class CreateContainerCmdlet : ImageOperationCmdlet
         }
 
         return settings;
+    }
+
+    /// <summary>
+    /// Applies either -Network or -NetworkingMode; the SDK rejects a container with both.
+    /// </summary>
+    private void SetNetworking(ContainerSettings settings)
+    {
+        if (Network is not { Length: > 0 })
+        {
+            if (NetworkAlias is not null || IPv4Address is not null || IPv6Address is not null)
+            {
+                throw new PSArgumentException("-NetworkAlias, -IPv4Address and -IPv6Address require -Network.");
+            }
+
+            settings.NetworkingMode = NetworkingMode;
+            return;
+        }
+
+        if (MyInvocation.BoundParameters.ContainsKey(nameof(NetworkingMode)))
+        {
+            throw new PSArgumentException("-Network and -NetworkingMode cannot be combined.");
+        }
+
+        settings.Networks = Network
+            .Select((name, index) => index == 0
+                ? ParameterResolvers.CreateContainerNetwork(name, NetworkAlias, IPv4Address, IPv6Address)
+                : new ContainerNetwork(name))
+            .ToList();
     }
 
     private static ContainerPortMapping ParsePortMapping(string mapping)

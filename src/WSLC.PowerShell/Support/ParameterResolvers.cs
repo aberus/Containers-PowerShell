@@ -114,6 +114,38 @@ internal static class ParameterResolvers
     }
 
     /// <summary>
+    /// Uses either the list of network ids/names, or gets the ids from the list of network objects.
+    /// </summary>
+    internal static IEnumerable<string> GetNetworkIds(NetworkInfo[]? networks, string[]? ids)
+    {
+        return ids is { Length: > 0 } ? ids : (networks ?? []).Select(n => n.Id);
+    }
+
+    /// <summary>
+    /// Describes a container's connection to a network.
+    /// </summary>
+    internal static ContainerNetwork CreateContainerNetwork(string name, string[]? aliases, string? ipv4Address, string? ipv6Address)
+    {
+        var network = new ContainerNetwork(name);
+        if (aliases is { Length: > 0 })
+        {
+            network.Aliases = aliases;
+        }
+
+        if (ipv4Address is not null)
+        {
+            network.IPv4Address = new Windows.Networking.HostName(ipv4Address);
+        }
+
+        if (ipv6Address is not null)
+        {
+            network.IPv6Address = new Windows.Networking.HostName(ipv6Address);
+        }
+
+        return network;
+    }
+
+    /// <summary>
     /// Determines whether an image matches a user-supplied name, name without tag, or sha256 id prefix.
     /// </summary>
     internal static bool ImageMatches(ImageInfo image, string idOrName)

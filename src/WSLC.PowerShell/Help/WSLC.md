@@ -5,7 +5,7 @@ HelpInfoUri:
 Locale: en-US
 Module Guid: 278c74c6-9601-4c73-b3d4-90391b95ce10
 Module Name: WSLC
-ms.date: 08/29/2026
+ms.date: 12/25/2026
 PlatyPS schema version: 2024-05-01
 title: WSLC Module
 ---
@@ -28,9 +28,17 @@ different prefix.
 
 Adds a repository and tag to the given image. Aliased as "Tag-ContainerImage".
 
+### [Connect-ContainerNet](Connect-ContainerNet.md)
+
+Connects a container to a network.
+
 ### [Connect-ContainerRegistry](Connect-ContainerRegistry.md)
 
 Authenticates with a container registry. Aliased as "Login-ContainerRegistry".
+
+### [Disconnect-ContainerNet](Disconnect-ContainerNet.md)
+
+Disconnects a container from a network.
 
 ### [Disconnect-ContainerRegistry](Disconnect-ContainerRegistry.md)
 
@@ -51,6 +59,10 @@ Returns the low-level configuration and state of a container.
 ### [Get-ContainerImage](Get-ContainerImage.md)
 
 Returns a list of container images.
+
+### [Get-ContainerNet](Get-ContainerNet.md)
+
+Returns a list of container networks.
 
 ### [Get-ContainerSession](Get-ContainerSession.md)
 
@@ -76,6 +88,10 @@ Creates a container from an image and starts it. Aliased as "Run-ContainerImage"
 
 Creates a new container from an image.
 
+### [New-ContainerNet](New-ContainerNet.md)
+
+Creates a new network.
+
 ### [New-ContainerSession](New-ContainerSession.md)
 
 Creates a WSLC session, or returns the one already registered under that name.
@@ -91,6 +107,10 @@ Removes a container.
 ### [Remove-ContainerImage](Remove-ContainerImage.md)
 
 Removes a container image.
+
+### [Remove-ContainerNet](Remove-ContainerNet.md)
+
+Removes a network.
 
 ### [Remove-ContainerVolume](Remove-ContainerVolume.md)
 
