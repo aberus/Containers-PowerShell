@@ -10,7 +10,7 @@
 RootModule = 'Docker.PowerShell.dll'
 
 # Version number of this module. Gets replaced by appveyor at build time.
-ModuleVersion = '4.3.3'
+ModuleVersion = '4.6.0'
 
 # Supported PSEditions
 CompatiblePSEditions = @('Core', 'Desktop')

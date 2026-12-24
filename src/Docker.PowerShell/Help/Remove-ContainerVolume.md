@@ -4,7 +4,7 @@ external help file: Docker.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/Docker.PowerShell/Help/Remove-ContainerVolume.md
 Locale: en-US
 Module Name: Docker
-ms.date: 08/29/2026
+ms.date: 12/25/2026
 PlatyPS schema version: 2024-05-01
 title: Remove-ContainerVolume
 ---
@@ -256,7 +256,7 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 
 ## NOTES
 
-The docker API also accepts a force flag on the remove request itself.  Docker.DotNet 4.3.3 drops that argument before building the request, so -Force is applied by this cmdlet instead.
+The docker API also accepts a force flag on the remove request itself.  Docker.DotNet 4.6.0 drops that argument before building the request, so -Force is applied by this cmdlet instead.
 
 ## RELATED LINKS
 

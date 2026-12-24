@@ -72,7 +72,7 @@ public class RemoveContainerVolume : DkrCmdlet
             catch (DockerApiException e) when (Force.IsPresent && e.StatusCode == HttpStatusCode.NotFound)
             {
                 // Force is handed to the client above so this picks itself up once the
-                // library forwards it, but Docker.DotNet 4.3.3 drops the flag before
+                // library forwards it, but Docker.DotNet 4.6.0 drops the flag before
                 // building the request, so swallow the not-found the daemon would have.
                 WriteVerbose($"No such volume: {name}");
             }

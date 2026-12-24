@@ -5,7 +5,7 @@ HelpInfoUri:
 Locale: en-US
 Module Guid: 7cc6f829-b4b5-493d-9a99-f92dc54d7e10
 Module Name: Docker
-ms.date: 08/29/2026
+ms.date: 12/25/2026
 PlatyPS schema version: 2024-05-01
 title: Docker Module
 ---
@@ -14,7 +14,7 @@ title: Docker Module
 
 ## Description
 
-This package contains Docker PowerShell cmdlets that can be used to interact with Windows and Linux Docker hosts.
+This package contains Docker PowerShell cmdlets that can be used to interact with Windows and Linux Docker hosts. It requires Windows PowerShell 5.1, or PowerShell 7.6 or later.
 
 ## Docker
 
