@@ -37,7 +37,21 @@ public class RemoveContainer : MultiContainerOperationCmdlet
             }
 
             var container = resolve();
-            container.Delete(Force ? DeleteContainerOption.Force : DeleteContainerOption.None);
+
+            // A container deleted through another handle (another process, or an auto-removing
+            // run) only needs forgetting: its handle reports Deleted and rejects every call.
+            if (container.State != ContainerState.Deleted)
+            {
+                try
+                {
+                    container.Delete(Force ? DeleteContainerOption.Force : DeleteContainerOption.None);
+                }
+                catch (Exception e) when (WslcRuntime.IsContainerGone(e))
+                {
+                    // Deleted in the meantime; forgetting it is all that is left.
+                }
+            }
+
             WslcRuntime.RemoveContainer(container);
         }
 

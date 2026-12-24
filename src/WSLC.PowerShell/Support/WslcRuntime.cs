@@ -255,7 +255,7 @@ internal static class WslcRuntime
         {
             container = session.OpenContainer(nameOrId, ProcessOutputMode.Event);
         }
-        catch (Exception e) when (e.HResult == (int)Error.ContainerNotFound)
+        catch (Exception e) when (IsContainerGone(e))
         {
             throw new InvalidOperationException(
                 $"WSLC container '{nameOrId}' was not found in session '{sessionName}'.", e);
@@ -305,6 +305,15 @@ internal static class WslcRuntime
         {
             RemoveContainer(pair.Key, out _);
         }
+    }
+
+    /// <summary>
+    /// Whether an SDK error means the container no longer exists: never there, or deleted
+    /// (SDK 3.0 reports the latter separately, as ContainerDeleted).
+    /// </summary>
+    public static bool IsContainerGone(Exception e)
+    {
+        return e.HResult is (int)Error.ContainerNotFound or (int)Error.ContainerDeleted;
     }
 
     /// <summary>
@@ -364,7 +373,7 @@ internal static class WslcRuntime
             {
                 TrackContainer(record.SessionName, entry.Name, session.OpenContainer(entry.Id, ProcessOutputMode.Event));
             }
-            catch (Exception e) when (e.HResult == (int)Error.ContainerNotFound)
+            catch (Exception e) when (IsContainerGone(e))
             {
                 // Deleted from outside this module (or by an auto-removing run).
                 missing.Add(entry.Name);

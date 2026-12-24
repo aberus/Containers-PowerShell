@@ -10,7 +10,7 @@
 RootModule = 'WSLC.PowerShell.dll'
 
 # Version number of this module
-ModuleVersion = '2.9.9'
+ModuleVersion = '3.0.1'
 
 # Supported PSEditions
 CompatiblePSEditions = @('Core', 'Desktop')

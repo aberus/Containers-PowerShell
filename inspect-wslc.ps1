@@ -3,13 +3,13 @@
 Dumps the public members of Microsoft.WSL.Containers SDK types, for diffing SDK versions.
 
 .EXAMPLE
-./inspect-wslc.ps1 -Version 2.9.9
+./inspect-wslc.ps1 -Version 3.0.1
 #>
 [CmdletBinding()]
 param(
     # The Microsoft.WSL.Containers package version to inspect.
     [ValidateNotNullOrEmpty()]
-    [string] $Version = '2.9.9',
+    [string] $Version = '3.0.1',
 
     # The types to dump.
     [ValidateNotNullOrEmpty()]

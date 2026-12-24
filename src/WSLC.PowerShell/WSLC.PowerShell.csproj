@@ -7,7 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Platforms>x64;ARM64</Platforms>
-    <WSLCPackageRoot>$(NuGetPackageRoot)microsoft.wsl.containers\2.9.9\</WSLCPackageRoot>
+    <WSLCPackageVersion>3.0.1</WSLCPackageVersion>
+    <WSLCPackageRoot>$(NuGetPackageRoot)microsoft.wsl.containers\$(WSLCPackageVersion)\</WSLCPackageRoot>
     <WindowsSdkPackageVersion>10.0.26100.81</WindowsSdkPackageVersion>
     <CsWinRTWindowsMetadata>$(NuGetPackageRoot)microsoft.windows.sdk.net.ref\10.0.26100.81\winmd</CsWinRTWindowsMetadata>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
@@ -34,7 +35,7 @@
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.WSL.Containers" Version="2.9.9">
+    <PackageReference Include="Microsoft.WSL.Containers" Version="$(WSLCPackageVersion)">
       <ExcludeAssets>build</ExcludeAssets>
     </PackageReference>
     <PackageReference Include="PowerShellStandard.Library" Version="5.1.1" PrivateAssets="All" />
