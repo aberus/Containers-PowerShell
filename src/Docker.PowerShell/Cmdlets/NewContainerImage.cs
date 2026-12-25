@@ -161,7 +161,7 @@ public class NewContainerImage : DkrCmdlet
                 messageWriter.WriteJsonMessage(message);
             });
 
-            await DkrClient.Images.BuildImageFromDockerfileAsync(parameters, contents, [Authorization], new Dictionary<string, string>(), progress, CmdletCancellationToken);
+            await DkrClient.Images.BuildImageFromDockerfileAsync(parameters, contents, Authorization == null ? null : [Authorization], new Dictionary<string, string>(), progress, CmdletCancellationToken);
             // Complete the upload uploadProgress bar.
             uploadProgressRecord.RecordType = ProgressRecordType.Completed;
             WriteProgress(uploadProgressRecord);
