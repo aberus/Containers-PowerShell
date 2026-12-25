@@ -11,6 +11,7 @@ using Microsoft.WSL.Containers;
 namespace WSLC.PowerShell.Support;
 
 // https://learn.microsoft.com/en-us/windows/wsl/wsl-container?tabs=csharp
+// https://github.com/microsoft/WSL/tree/master/nuget/Microsoft.WSL.Containers
 // https://wsl.dev/api-reference/csharp/
 // %LocalAppData%\wslc\sessions
 

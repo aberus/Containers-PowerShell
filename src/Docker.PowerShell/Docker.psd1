@@ -9,7 +9,7 @@
 # Script module or binary module file associated with this manifest
 RootModule = 'Docker.PowerShell.dll'
 
-# Version number of this module. Gets replaced by appveyor at build time.
+# Version number of this module.
 ModuleVersion = '4.6.0'
 
 # Supported PSEditions

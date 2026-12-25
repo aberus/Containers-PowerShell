@@ -6,8 +6,8 @@
 Builds the Docker and WSLC modules, with their help, into bin\Docker and bin\WSLC.
 
 .DESCRIPTION
-Each module's version comes from its manifest. On AppVeyor the build number is added to the
-built copy, except for tags; the sources are never changed.
+Each module's version comes from its manifest. The build fails if a module does not load, or if
+its help markdown does not match its cmdlets.
 
 .EXAMPLE
 ./build.ps1
@@ -38,11 +38,6 @@ function Build-Module([string] $Name) {
     }
 
     $manifest = Join-Path $output "$Name.psd1"
-    if ($env:APPVEYOR_BUILD_VERSION -and $env:APPVEYOR_REPO_TAG -ne 'true') {
-        $build = $env:APPVEYOR_BUILD_VERSION.Split('-')[0]
-        (Get-Content $manifest -Raw) -replace "(?m)^(ModuleVersion = '[^']+)'", "`$1.$build'" |
-            Set-Content $manifest -NoNewline
-    }
 
     # Compile the help markdown (Microsoft.PowerShell.PlatyPS, schema 2024-05-01) into the MAML
     # the module loads at runtime. Only the command files are compiled; Help\<module>.md is the
@@ -56,10 +51,10 @@ function Build-Module([string] $Name) {
     Copy-Item (Join-Path $staging "$Name\*.xml") (Join-Path $output 'en-US') -Force
     Remove-Item $staging -Recurse -Force
 
-    # Import in a separate process, which would otherwise keep the module's files locked. This
-    # fails when an assembly the module needs was not published with it.
+    # Check the module in a separate process, since importing it keeps its files locked. The
+    # import fails when an assembly the module needs was not published with it.
     $check = {
-        param($manifest)
+        param($manifest, [string[]] $markdown)
         $ErrorActionPreference = 'Stop'
         $module = Import-Module $manifest -PassThru
         $expected = (Import-PowerShellDataFile $manifest).CmdletsToExport.Count
@@ -67,11 +62,46 @@ function Build-Module([string] $Name) {
             throw "The manifest lists $expected cmdlets, but $($module.ExportedCmdlets.Count) were exported."
         }
 
+        # Update-MarkdownCommandHelp is additive rather than idempotent, so regenerating the
+        # files would always show a difference. Compare the parsed help with the cmdlets instead,
+        # except for what is written by hand and cannot be derived from the assembly.
+        $prose = 'Description', 'Synopsis', 'Examples', 'Notes', 'RelatedLinks', 'Inputs', 'Outputs',
+            'Metadata', 'ModuleName', 'Aliases', 'AliasHeaderFound', 'ModuleGuid', 'Locale',
+            'ExternalHelpFile', 'OnlineVersionUrl', 'Diagnostics'
+        Import-Module Microsoft.PowerShell.PlatyPS
+        $help = Import-MarkdownCommandHelp -Path $markdown
+        $outdated = @($module.ExportedCmdlets.Keys | Where-Object { $_ -notin $help.Title })
+        foreach ($documented in $help) {
+            if (!$module.ExportedCmdlets.ContainsKey($documented.Title)) {
+                $outdated += $documented.Title
+                continue
+            }
+
+            # WSLC is imported with a prefix, which the markdown leaves out. New-CommandHelp has to
+            # get the prefixed name, or its search for existing help takes very long and fails, so
+            # the names are not compared below.
+            $prefixed = $documented.Title -replace '-', "-$($module.Prefix)"
+            $actual = New-CommandHelp -CommandInfo (Get-Command $prefixed -Module $module.Name)
+            # New-CommandHelp leaves this off the syntax items even for cmdlets that bind it.
+            foreach ($syntax in $actual.Syntax) { $syntax.HasCmdletBinding = $true }
+            $differences = Compare-CommandHelp -ReferenceCommandHelp $actual -DifferenceCommandHelp $documented -PropertyNamesToExclude ($prose + 'Title', 'CommandName') |
+                Where-Object { $_ -match '^D ' }
+            if ($differences) {
+                $outdated += $documented.Title
+                Write-Host "$($documented.Title):"
+                $differences | ForEach-Object { Write-Host "  $_" }
+            }
+        }
+
+        if ($outdated) {
+            throw "The help markdown does not match these cmdlets: $($outdated -join ', ')."
+        }
+
         "$($module.Name) $($module.Version): $expected cmdlets"
     }
-    & (Get-Process -Id $PID).Path -NoProfile -Command $check -args $manifest
+    & (Get-Process -Id $PID).Path -NoProfile -Command $check -args $manifest, $markdown
     if ($LASTEXITCODE -ne 0) {
-        throw "The built $Name module failed to load."
+        throw "The built $Name module failed its checks."
     }
 }
 

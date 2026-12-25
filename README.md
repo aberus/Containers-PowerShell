@@ -32,34 +32,20 @@ of Docker. If your Docker endpoint is running on Windows Server Technical Previe
 
 ## Installation
 See our [Releases](https://github.com/Microsoft/Docker-PowerShell/releases) page for current releases
-of Docker PowerShell, or you can try the development builds below. Feedback and
+of Docker PowerShell, or you can build and install the latest code as described below. Feedback and
 contributions welcome!
 
-### Development Builds
+### Installing from Source
 
-![build status](https://ci.appveyor.com/api/projects/status/ysh1lrw8fxjjylpo/branch/master)
+On Windows, with PowerShell 7.6 or later and the .NET 10 SDK, run this in the root of the repo:
 
-The following information will allow you to install development builds -- do
-understand that these are early builds and will change (hopefully with your
-feedback).
+    > Install-PSResource Microsoft.PowerShell.PlatyPS
 
-The dev builds are updated for every commit to master and are released to
-https://ci.appveyor.com/nuget/docker-powershell-dev. To install the latest
-build, in PowerShell 5.0 run:
+    > ./build.ps1 -Install
 
-    > Register-PSRepository -Name DockerPS-Dev -SourceLocation https://ci.appveyor.com/nuget/docker-powershell-dev
-
-    > Install-Module -Name Docker -Repository DockerPS-Dev -Scope CurrentUser
-(Note: if you get an error like "WARNING: MSG:SourceLocationNotValid" try updating your Nu-Get version as explained in [this issue comment](https://github.com/Microsoft/Docker-PowerShell/issues/62#issuecomment-221659534).)
-
-After this, you can update to new development builds with just:
-
-    > Update-Module -Name Docker
-
-#### Linux and Mac OS X
-
-As of the [v6.0.0-alpha.10](https://github.com/PowerShell/PowerShell/releases/tag/v6.0.0-alpha.10) release of PowerShell, the instructions
-listed above for development builds work as expected on Linux.
+This builds the modules and installs the Docker module for the current user of PowerShell 7.
+Without `-Install`, the script only builds the modules, into `bin\Docker` and `bin\WSLC`. To use
+the Docker module in Windows PowerShell 5.1, import `bin\Docker\Docker.psd1` there.
 
 #### Need an offline workflow?
 

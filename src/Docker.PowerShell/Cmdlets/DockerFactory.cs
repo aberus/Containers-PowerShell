@@ -32,6 +32,7 @@ public static class DockerFactory
         dockerHost ??= Environment.GetEnvironmentVariable("DOCKER_HOST");
         context ??= Environment.GetEnvironmentVariable("DOCKER_CONTEXT");
 
+        // https://docs.docker.com/reference/api/engine/
         var builder = new DockerClientBuilder().WithAuthProvider(AsyncUploadHandler.Provider);
 
         if (!string.IsNullOrWhiteSpace(dockerHost))
