@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using Docker.DotNet;
 using Docker.DotNet.X509;
+using Docker.PowerShell.Support;
 
 namespace Docker.PowerShell.Cmdlets;
 
@@ -31,7 +32,7 @@ public static class DockerFactory
         dockerHost ??= Environment.GetEnvironmentVariable("DOCKER_HOST");
         context ??= Environment.GetEnvironmentVariable("DOCKER_CONTEXT");
 
-        var builder = new DockerClientBuilder();
+        var builder = new DockerClientBuilder().WithAuthProvider(AsyncUploadHandler.Provider);
 
         if (!string.IsNullOrWhiteSpace(dockerHost))
         {
