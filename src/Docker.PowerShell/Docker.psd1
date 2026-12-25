@@ -64,6 +64,7 @@ CmdletsToExport = @(
     'Get-ContainerVolume',
     'Import-ContainerImage',
     'New-Container',
+    'New-ContainerHostConfig',
     'New-ContainerImage',
     'New-ContainerNet',
     'New-ContainerVolume',

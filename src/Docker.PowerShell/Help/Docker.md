@@ -74,6 +74,10 @@ Runs a container from an existing image. Aliased as "Run-Container".
 
 Creates a new container.
 
+### [New-ContainerHostConfig](New-ContainerHostConfig.md)
+
+Creates a host configuration to use when creating a container.
+
 ### [New-ContainerImage](New-ContainerImage.md)
 
 Builds a new container image from a set of instructions in a Dockerfile. Aliased as "Build-ContainerImage".

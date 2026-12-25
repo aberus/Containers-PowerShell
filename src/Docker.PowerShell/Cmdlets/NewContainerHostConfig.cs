@@ -2,6 +2,8 @@ using System.Management.Automation;
 using Docker.DotNet.Models;
 using System.Threading.Tasks;
 using System;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Docker.PowerShell.Cmdlets;
 
@@ -71,6 +73,7 @@ public class NewContainerHostConfig : DkrCmdlet
     /// When to restart the container: no, always, unless-stopped, or on-failure.
     /// </summary>
     [Parameter]
+    [ValidateSet("no", "always", "unless-stopped", "on-failure")]
     public string RestartPolicyName { get; set; }
 
     /// <summary>
@@ -80,7 +83,7 @@ public class NewContainerHostConfig : DkrCmdlet
     public int RestartPolicyMaximumRetryCount { get; set; }
 
     /// <summary>
-    /// How many CPUs the container may use, as a fraction of the host's.
+    /// How many CPUs the container may use, such as 1.5.
     /// </summary>
     [Parameter]
     public double Cpus { get; set; }
@@ -92,7 +95,7 @@ public class NewContainerHostConfig : DkrCmdlet
     public string Memory { get; set; }
 
     /// <summary>
-    /// The combined memory and swap limit, in the same form as -Memory.
+    /// The combined memory and swap limit, in the same form as -Memory, or -1 for unlimited swap.
     /// </summary>
     [Parameter]
     public string MemorySwap { get; set; }
@@ -104,7 +107,8 @@ public class NewContainerHostConfig : DkrCmdlet
     public SwitchParameter AutoRemove { get; set; }
 
     /// <summary>
-    /// Host devices to expose, as <c>host[:container[:permissions]]</c>.
+    /// Host devices to expose, as <c>host[:container[:permissions]]</c>. The permissions
+    /// default to <c>rwm</c>, as in the docker CLI.
     /// </summary>
     [Parameter]
     public string[] Devices { get; set; }
@@ -114,6 +118,30 @@ public class NewContainerHostConfig : DkrCmdlet
     #region Overrides
 
     /// <summary>
+    /// Rejects values that cannot be used. These errors end the statement, so that a container
+    /// is not created without the limit or policy that was asked for.
+    /// </summary>
+    protected override void BeginProcessing()
+    {
+        if (RestartPolicyMaximumRetryCount != 0 &&
+            !string.Equals(RestartPolicyName, "on-failure", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new PSArgumentException("-RestartPolicyMaximumRetryCount can only be used with -RestartPolicyName on-failure.");
+        }
+
+        if (Cpus < 0)
+        {
+            throw new PSArgumentException("-Cpus cannot be negative.");
+        }
+
+        nanoCpus = Convert.ToInt64(Cpus * 1e9);
+        memoryBytes = string.IsNullOrEmpty(Memory) ? 0 : ParseByteSize(Memory, nameof(Memory));
+        memorySwapBytes = string.IsNullOrEmpty(MemorySwap) ? 0
+            : MemorySwap.Trim() == "-1" ? -1
+            : ParseByteSize(MemorySwap, nameof(MemorySwap));
+    }
+
+    /// <summary>
     /// Assembles the host configuration and writes it.
     /// </summary>
     protected override Task ProcessRecordAsync()
@@ -121,15 +149,14 @@ public class NewContainerHostConfig : DkrCmdlet
         RestartPolicy restartPolicy = null;
         if (!string.IsNullOrEmpty(RestartPolicyName))
         {
-            if (!Enum.TryParse<RestartPolicyKind>(RestartPolicyName, true, out var kind))
+            var kind = RestartPolicyName.ToLowerInvariant() switch
             {
-                // Try numeric parse as fallback
-                restartPolicy = new RestartPolicy { Name = RestartPolicyKind.No, MaximumRetryCount = RestartPolicyMaximumRetryCount };
-            }
-            else
-            {
-                restartPolicy = new RestartPolicy { Name = kind, MaximumRetryCount = RestartPolicyMaximumRetryCount };
-            }
+                "always" => RestartPolicyKind.Always,
+                "unless-stopped" => RestartPolicyKind.UnlessStopped,
+                "on-failure" => RestartPolicyKind.OnFailure,
+                _ => RestartPolicyKind.No
+            };
+            restartPolicy = new RestartPolicy { Name = kind, MaximumRetryCount = RestartPolicyMaximumRetryCount };
         }
 
         var hostConfig = new HostConfig()
@@ -143,62 +170,26 @@ public class NewContainerHostConfig : DkrCmdlet
             ExtraHosts = ExtraHosts,
             VolumesFrom = VolumesFrom,
             RestartPolicy = restartPolicy,
-            AutoRemove = AutoRemove
+            AutoRemove = AutoRemove,
+            NanoCPUs = nanoCpus,
+            Memory = memoryBytes,
+            MemorySwap = memorySwapBytes
         };
-
-        if (Cpus > 0)
-        {
-            // Docker.DotNet uses NanoCPUs as long
-            try
-            {
-                hostConfig.NanoCPUs = Convert.ToInt64(Cpus * 1000000000L);
-            }
-            catch { }
-        }
-
-        if (!string.IsNullOrEmpty(Memory))
-        {
-            if (TryParseByteSize(Memory, out var bytes))
-            {
-                hostConfig.Memory = bytes;
-            }
-        }
-
-        if (!string.IsNullOrEmpty(MemorySwap))
-        {
-            if (TryParseByteSize(MemorySwap, out var bytes))
-            {
-                hostConfig.MemorySwap = bytes;
-            }
-        }
 
         if (Devices?.Length > 0)
         {
-            // Map simple device strings into DeviceMapping objects if available on this HostConfig
-            try
+            hostConfig.Devices = new System.Collections.Generic.List<DeviceMapping>();
+            foreach (var device in Devices)
             {
-                var devs = new System.Collections.Generic.List<DeviceMapping>();
-                foreach (var d in Devices)
+                // Either "/dev/snd" or "/dev/snd:/dev/snd:rwm".
+                var parts = device.Split(':');
+                hostConfig.Devices.Add(new DeviceMapping
                 {
-                    // Expect form "/dev/snd:/dev/snd:rwm" or "/dev/snd"
-                    var parts = d.Split(':');
-                    var dm = new DeviceMapping();
-                    if (parts.Length == 1)
-                    {
-                        dm.PathOnHost = parts[0];
-                        dm.PathInContainer = parts[0];
-                    }
-                    else
-                    {
-                        dm.PathOnHost = parts[0];
-                        dm.PathInContainer = parts[1];
-                        if (parts.Length > 2) dm.CgroupPermissions = parts[2];
-                    }
-                    devs.Add(dm);
-                }
-                hostConfig.Devices = devs;
+                    PathOnHost = parts[0],
+                    PathInContainer = parts.Length > 1 ? parts[1] : parts[0],
+                    CgroupPermissions = parts.Length > 2 ? parts[2] : "rwm"
+                });
             }
-            catch { }
         }
 
         WriteObject(hostConfig);
@@ -206,41 +197,39 @@ public class NewContainerHostConfig : DkrCmdlet
         return Task.CompletedTask;
     }
 
-    private static bool TryParseByteSize(string input, out long bytes)
+    /// <summary>
+    /// Parses a size such as "1048576", "512m" or "1.5GB" into bytes.
+    /// </summary>
+    private static long ParseByteSize(string input, string parameterName)
     {
-        bytes = 0;
-        if (string.IsNullOrEmpty(input)) return false;
-
-        input = input.Trim();
-        var last = input[input.Length - 1];
-        long multiplier = 1;
-        string numberPart = input;
-
-        if (char.IsLetter(last))
+        var match = Regex.Match(input.Trim(), @"^([0-9]+(?:\.[0-9]+)?)\s*([kmgt]?)b?$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!match.Success)
         {
-            numberPart = input.Substring(0, input.Length - 1);
-            multiplier = char.ToLowerInvariant(last) switch
-            {
-                'k' => 1024L,
-                'm' => 1024L * 1024L,
-                'g' => 1024L * 1024L * 1024L,
-                't' => 1024L * 1024L * 1024L * 1024L,
-                _ => 1,
-            };
+            throw new PSArgumentException(
+                $"\"{input}\" is not a valid size for -{parameterName}. Use a number with an optional unit, such as 512m or 2g.");
         }
 
-        if (double.TryParse(numberPart, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n))
+        long multiplier = match.Groups[2].Value.ToLowerInvariant() switch
         {
-            try
-            {
-                bytes = Convert.ToInt64(n * multiplier);
-                return true;
-            }
-            catch { }
-        }
-
-        return false;
+            "k" => 1L << 10,
+            "m" => 1L << 20,
+            "g" => 1L << 30,
+            "t" => 1L << 40,
+            _ => 1
+        };
+        return Convert.ToInt64(double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * multiplier);
     }
+
+    #endregion
+
+    #region Private members
+
+    private long nanoCpus;
+
+    private long memoryBytes;
+
+    private long memorySwapBytes;
 
     #endregion
 }
