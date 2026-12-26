@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Management.Automation;
+using System.Threading.Tasks;
 using Microsoft.WSL.Containers;
 using System.Collections.Generic;
 using Windows.Networking;
@@ -262,6 +263,25 @@ public abstract class CreateContainerCmdlet : ImageOperationCmdlet
         }
 
         return settings;
+    }
+
+    /// <summary>
+    /// Creates a container, pulling its image first if the session does not have it.
+    /// </summary>
+    protected async Task<Container> CreateContainerAsync(string imageName, ContainerSettings settings)
+    {
+        try
+        {
+            return WslcSession.CreateContainer(settings);
+        }
+        catch (Exception e) when (e.HResult == (int)Error.ImageNotFound)
+        {
+            // Creating never pulls a missing image. Mirror `docker create`/`docker run`, and
+            // the Docker module, by pulling it, then retrying the create once.
+            WriteVerbose($"Unable to find image '{imageName}' locally; pulling from registry.");
+            await PullImageAsync(imageName);
+            return WslcSession.CreateContainer(settings);
+        }
     }
 
     /// <summary>

@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/Invoke-ContainerImage.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 12/25/2026
+ms.date: 12/26/2026
 PlatyPS schema version: 2024-05-01
 title: Invoke-ContainerImage
 ---
@@ -47,7 +47,7 @@ This cmdlet has the following aliases: "Run-ContainerImage", "Run-Container".
 
 ## DESCRIPTION
 
-Creates a container from an image, starts it, and streams its output until the init process exits. Use -Detach to leave it running in the background, or -RemoveAutomatically for a container that is discarded when it exits.
+Creates a container from an image, starts it, and streams its output until the init process exits. An image that the session does not have is pulled first. Use -Detach to leave the container running in the background, or -RemoveAutomatically for a container that is discarded when it exits.
 
 ## EXAMPLES
 

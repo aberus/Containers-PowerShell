@@ -135,6 +135,30 @@ public abstract class WslcCmdlet : PSCmdlet
 
     #endregion
 
+    #region Shared operations
+
+    /// <summary>
+    /// Pulls an image, reporting progress. Without <paramref name="registryAuth"/>, uses the
+    /// token stored by Connect-ContainerRegistry for the image's registry, if any.
+    /// </summary>
+    protected async Task PullImageAsync(string image, string? registryAuth = null)
+    {
+        var options = new PullImageOptions(image);
+        registryAuth ??= RegistryAuthStore.Find(WslcSessionName, image);
+        if (registryAuth is not null)
+        {
+            options.RegistryAuth = registryAuth;
+        }
+
+        var operation = WslcSession.PullImageAsync(options);
+        var progressId = GetNextProgressId();
+        operation.Progress = CreateImageProgressHandler(progressId, $"Pulling {image}");
+        await operation;
+        CompleteProgress(progressId, $"Pulling {image}", "Completed");
+    }
+
+    #endregion
+
     #region Progress reporting
 
     protected int GetNextProgressId()

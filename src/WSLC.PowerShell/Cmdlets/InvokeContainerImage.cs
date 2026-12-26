@@ -58,7 +58,7 @@ public class InvokeContainerImage : CreateContainerCmdlet
             var settings = BuildContainerSettings(imageName);
             settings.EnableAutoRemove = RemoveAutomatically;
 
-            var container = WslcSession.CreateContainer(settings);
+            var container = await CreateContainerAsync(imageName, settings);
             createdContainer = container;
 
             WslcRuntime.AnnotateNewContainer(

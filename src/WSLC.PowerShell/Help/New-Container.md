@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/New-Container.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 12/25/2026
+ms.date: 12/26/2026
 PlatyPS schema version: 2024-05-01
 title: New-Container
 ---
@@ -45,7 +45,7 @@ This cmdlet has no aliases.
 
 ## DESCRIPTION
 
-Creates a container from an image without starting it. Use Start-Container to run it, or Invoke-ContainerImage to do both at once.
+Creates a container from an image without starting it. An image that the session does not have is pulled first. Use Start-Container to run it, or Invoke-ContainerImage to do both at once.
 
 ## EXAMPLES
 

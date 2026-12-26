@@ -16,7 +16,7 @@ public class NewContainer : CreateContainerCmdlet
     /// <summary>
     /// Creates a new container and lists it to output.
     /// </summary>
-    protected override Task ProcessRecordAsync()
+    protected override async Task ProcessRecordAsync()
     {
         foreach (var imageName in ParameterResolvers.GetImageNames(Image, ImageIdOrName))
         {
@@ -26,15 +26,13 @@ public class NewContainer : CreateContainerCmdlet
             }
 
             var settings = BuildContainerSettings(imageName);
-            var container = WslcSession.CreateContainer(settings);
+            var container = await CreateContainerAsync(imageName, settings);
             WslcRuntime.AnnotateNewContainer(
                 WslcRuntime.GetSessionName(WslcSession),
                 Name,
                 container);
             WriteObject(container);
         }
-
-        return Task.CompletedTask;
     }
 
     #endregion

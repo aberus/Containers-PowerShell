@@ -46,18 +46,7 @@ public class RequestContainerImage : WslcCmdlet
             return;
         }
 
-        var options = new PullImageOptions(uri);
-        var registryAuth = RegistryAuth ?? RegistryAuthStore.Find(WslcSessionName, Repository);
-        if (registryAuth is not null)
-        {
-            options.RegistryAuth = registryAuth;
-        }
-
-        var operation = WslcSession.PullImageAsync(options);
-        var progressId = GetNextProgressId();
-        operation.Progress = CreateImageProgressHandler(progressId, $"Pulling {uri}");
-        await operation;
-        CompleteProgress(progressId, $"Pulling {uri}", "Completed");
+        await PullImageAsync(uri, RegistryAuth);
 
         var image = WslcSession.GetImages().FirstOrDefault(i =>
             ParameterResolvers.ImageMatches(i, uri) || ParameterResolvers.ImageMatches(i, Repository));
