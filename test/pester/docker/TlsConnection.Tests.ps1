@@ -49,8 +49,8 @@ BeforeAll {
 
     # Answers every request with an empty list, over TLS to clients with a certificate of the
     # authority, or over plain HTTP without a server certificate.
-    function Start-Daemon($Certificate) {
-        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    function Start-Daemon($Certificate, [ipaddress] $Address = [Net.IPAddress]::Loopback) {
+        $listener = [Net.Sockets.TcpListener]::new($Address, 0)
         $listener.Start()
         $listeners.Add($listener)
         # Windows cannot use a key that only exists in memory for a TLS server.
@@ -109,11 +109,16 @@ BeforeAll {
     $tls = Start-Daemon (New-Certificate daemon $authority 127.0.0.1)
     $otherName = Start-Daemon (New-Certificate elsewhere $authority elsewhere.example)
     $plain = Start-Daemon
+    $localhost = Start-Daemon (New-Certificate localhost $authority localhost)
+    $plainIPv6 = Start-Daemon -Address ([Net.IPAddress]::IPv6Loopback)
 
-    $contextId = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes('remote'))).ToLowerInvariant()
-    $contextFolder = New-Item -ItemType Directory "$root/config/contexts/meta/$contextId"
-    @{ Name = 'remote'; Metadata = @{}; Endpoints = @{ docker = @{ Host = "tcp://127.0.0.1:$tls"; SkipTLSVerify = $false } } } |
-        ConvertTo-Json -Depth 5 | Set-Content "$contextFolder/meta.json"
+    $contexts = @{ remote = "tcp://127.0.0.1:$tls"; https = "https://127.0.0.1:$plain" }
+    foreach ($name in $contexts.Keys) {
+        $contextId = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($name))).ToLowerInvariant()
+        $contextFolder = New-Item -ItemType Directory "$root/config/contexts/meta/$contextId"
+        @{ Name = $name; Metadata = @{}; Endpoints = @{ docker = @{ Host = $contexts[$name]; SkipTLSVerify = $false } } } |
+            ConvertTo-Json -Depth 5 | Set-Content "$contextFolder/meta.json"
+    }
 
     $cases = [ordered]@{
         Folder           = @{ Parameters = @{ HostAddress = "tcp://127.0.0.1:$tls"; CertificateLocation = $good } }
@@ -127,6 +132,11 @@ BeforeAll {
         OtherName        = @{ Parameters = @{ HostAddress = "tcp://127.0.0.1:$otherName"; CertificateLocation = $good } }
         PlainDaemon      = @{ Parameters = @{ HostAddress = "tcp://127.0.0.1:$plain"; CertificateLocation = $good } }
         HttpsPlainDaemon = @{ Parameters = @{ HostAddress = "https://127.0.0.1:$plain" } }
+        HttpsContext     = @{ Parameters = @{ Context = 'https' } }
+        Localhost        = @{ Parameters = @{ HostAddress = "tcp://localhost:$plain" } }
+        LocalhostIPv6    = @{ Parameters = @{ HostAddress = "tcp://localhost:$plainIPv6" } }
+        LocalhostTls     = @{ Parameters = @{ HostAddress = "tcp://localhost:$localhost"; CertificateLocation = $good } }
+        LocalhostName    = @{ Parameters = @{ HostAddress = "tcp://localhost:$otherName"; CertificateLocation = $good } }
         MissingFolder    = @{ Parameters = @{ HostAddress = "tcp://127.0.0.1:$tls"; CertificateLocation = "$root/none" } }
         MissingKey       = @{ Parameters = @{ HostAddress = "tcp://127.0.0.1:$tls"; CertificateLocation = $noKey } }
     }
@@ -149,11 +159,13 @@ BeforeAll {
                 $case.Value.Parameters.PSObject.Properties | ForEach-Object { $parameters[$_.Name] = $_.Value }
             }
 
+            $time = [Diagnostics.Stopwatch]::StartNew()
             $results[$case.Name] = try {
                 $null = Get-Container @parameters -ErrorAction Stop
                 'connected'
             }
             catch { $_.Exception.GetBaseException().Message }
+            $results["$($case.Name)Time"] = $time.ElapsedMilliseconds
         }
 
         ConvertTo-Json $results -Compress
@@ -187,6 +199,16 @@ Describe 'Connecting from <Shell>' -ForEach $shells {
     It 'refuses a daemon whose certificate is for another name' { $result.OtherName | Should -BeLike '*certificate*' }
     It 'never falls back to plain HTTP with a certificate folder' { $result.PlainDaemon | Should -Not -Be 'connected' }
     It 'never uses plain HTTP for an https address' { $result.HttpsPlainDaemon | Should -Not -Be 'connected' }
+
+    It 'never uses plain HTTP for an https address of a context' { $result.HttpsContext | Should -Not -Be 'connected' }
+
+    It 'works with localhost, without waiting for IPv6' {
+        $result.Localhost | Should -Be 'connected'
+        $result.LocalhostTime | Should -BeLessThan 1500
+    }
+    It 'works with localhost for a daemon that only uses IPv6' { $result.LocalhostIPv6 | Should -Be 'connected' }
+    It 'works with localhost and TLS' { $result.LocalhostTls | Should -Be 'connected' }
+    It 'checks the certificate for the name localhost' { $result.LocalhostName | Should -BeLike '*certificate*' }
 
     It 'reports a missing folder' { $result.MissingFolder | Should -BeLike '*does not exist*' }
     It 'reports a missing file' { $result.MissingKey | Should -BeLike '*does not contain key.pem*' }

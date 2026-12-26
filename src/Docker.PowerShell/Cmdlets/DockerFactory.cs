@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using Docker.DotNet;
 using Docker.DotNet.Handler.Abstractions;
+using Docker.DotNet.LegacyHttp;
 using Docker.PowerShell.Support;
 
 namespace Docker.PowerShell.Cmdlets;
@@ -19,7 +20,7 @@ public static class DockerFactory
     /// <item>the <paramref name="context"/> parameter;</item>
     /// <item>the <c>DOCKER_HOST</c> environment variable;</item>
     /// <item>the <c>DOCKER_CONTEXT</c> environment variable;</item>
-    /// <item>otherwise the builder resolves the active context, then the OS-specific
+    /// <item>otherwise the active context, then the OS-specific
     /// default endpoint (npipe on Windows, unix socket on Linux/macOS).</item>
     /// </list>
     /// An <c>ssh://</c> endpoint from any of those sources is served by
@@ -39,38 +40,39 @@ public static class DockerFactory
             context = Environment.GetEnvironmentVariable("DOCKER_CONTEXT");
         }
 
-        // https://docs.docker.com/reference/api/engine/
-        var builder = new DockerClientBuilder();
+        // An explicit host must win over any context and the default socket.
+        var isGivenByAddress = !string.IsNullOrWhiteSpace(dockerHost);
+        var endpoint = isGivenByAddress ? new Uri(dockerHost)
+            : !string.IsNullOrWhiteSpace(context) ? DockerConfig.Instance.GetEndpoint(context)
+            : DockerConfig.Instance.GetEndpoint();
+        var isNetwork = IsNetworkScheme(endpoint.Scheme);
+
         IAuthProvider credentials = null;
         if (!string.IsNullOrWhiteSpace(certificateLocation))
         {
             credentials = TlsCredentials.FromDirectory(certificateLocation);
         }
-
-        if (!string.IsNullOrWhiteSpace(dockerHost))
+        else if (isNetwork)
         {
-            // An explicit host must win over any context and the default socket.
-            var endpoint = new Uri(dockerHost);
+            credentials = isGivenByAddress ? GetEnvironmentCredentials() : null;
 
-            if (credentials == null && IsNetworkScheme(endpoint.Scheme))
+            // Docker.DotNet would use plain HTTP for this address otherwise.
+            if (credentials == null && endpoint.Scheme == Uri.UriSchemeHttps)
             {
-                credentials = GetEnvironmentCredentials();
-
-                // Docker.DotNet would use plain HTTP for this address otherwise.
-                if (credentials == null && endpoint.Scheme == Uri.UriSchemeHttps)
-                {
-                    credentials = TlsCredentials.ServerOnly();
-                }
+                credentials = TlsCredentials.ServerOnly();
             }
-
-            builder = builder.WithEndpoint(endpoint);
         }
-        else if (!string.IsNullOrWhiteSpace(context))
+
+        // https://docs.docker.com/reference/api/engine/
+        var builder = new DockerClientBuilder()
+            .WithEndpoint(endpoint)
+            .WithAuthProvider(AsyncUploadHandler.AddTo(credentials));
+        if (isNetwork && endpoint.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
         {
-            builder = builder.WithContext(context);
+            builder = builder.WithTransportOptions(LocalhostTransport.Instance, new LegacyHttpTransportOptions());
         }
 
-        return builder.WithAuthProvider(AsyncUploadHandler.AddTo(credentials)).Build();
+        return builder.Build();
     }
 
     /// <summary>
