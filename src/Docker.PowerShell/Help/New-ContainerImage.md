@@ -4,7 +4,7 @@ external help file: Docker.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/Docker.PowerShell/Help/New-ContainerImage.md
 Locale: en-US
 Module Name: Docker
-ms.date: 08/29/2026
+ms.date: 12/26/2026
 PlatyPS schema version: 2024-05-01
 title: New-ContainerImage
 ---
@@ -77,7 +77,7 @@ HelpMessage: ''
 
 ### -CertificateLocation
 
-The location of the X509 certificate file named "key.pfx" that will be used for authentication with the server.  (Note that certificate authorization work is still in progress and this is likely to change).
+The folder that holds the certificates for connecting to the docker daemon with TLS, as in DOCKER_CERT_PATH: the client certificate (cert.pem), its key (key.pem) and, if the operating system does not trust the certificate of the daemon, the authority that issued it (ca.pem). The certificate of the daemon has to match the address it is reached at.
 
 ```yaml
 Type: System.String
@@ -120,7 +120,7 @@ HelpMessage: ''
 
 ### -Context
 
-The name of a docker context to connect through. The context supplies the endpoint and any TLS material, so it is an alternative to giving -HostAddress and -CertificateLocation yourself.
+The name of a docker context to connect through, instead of giving -HostAddress. The context supplies the address of the docker daemon. If the daemon requires TLS, use -CertificateLocation too, because certificates stored in the context are not used.
 
 ```yaml
 Type: System.String

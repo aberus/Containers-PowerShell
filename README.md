@@ -63,6 +63,14 @@ The cmdlets connect to the engine that the `docker` command would use: the one i
 else the current Docker context, else the local engine. Use `-HostAddress` or `-Context` to
 choose another.
 
+For an engine that requires TLS, give the folder with `cert.pem`, `key.pem` and `ca.pem`, or set
+`DOCKER_TLS_VERIFY` and `DOCKER_CERT_PATH` as for the `docker` command. Certificates stored in a
+Docker context are not used.
+
+```powershell
+Get-Container -HostAddress tcp://server.example.com:2376 -CertificateLocation C:\certs\server
+```
+
 ### WSLC
 
 ```powershell
@@ -86,12 +94,14 @@ All cmdlets are documented: see the lists for [Docker](src/Docker.PowerShell/Hel
 
 ### Tests
 
-The WSLC tests need Pester 5 or later and the modules built by `build.ps1`. They run in a
-temporary session of their own:
+The tests need Pester 5 or later and the modules built by `build.ps1`:
 
 ```powershell
-Invoke-Pester .\test\pester\wslc
+Invoke-Pester .\test\pester\docker, .\test\pester\wslc
 ```
+
+Those for Docker only cover connecting with TLS, and need no engine. Those for WSLC need WSL, and
+run in a temporary session of their own.
 
 ### Help files
 

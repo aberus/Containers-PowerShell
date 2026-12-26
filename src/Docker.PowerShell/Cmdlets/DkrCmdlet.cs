@@ -44,7 +44,10 @@ public abstract class DkrCmdlet : PSCmdlet
     {
         get
         {
-            return dkrClient ??= DockerFactory.CreateClient(HostAddress, Context, CertificateLocation);
+            return dkrClient ??= DockerFactory.CreateClient(
+                HostAddress,
+                Context,
+                CertificateLocation == null ? null : GetUnresolvedProviderPathFromPSPath(CertificateLocation));
         }
     }
 
@@ -63,15 +66,16 @@ public abstract class DkrCmdlet : PSCmdlet
 
     /// <summary>
     /// The common parameter for selecting a docker context to connect through. The
-    /// context supplies the endpoint and any TLS material.
+    /// context supplies the endpoint, but not its certificates.
     /// </summary>
     [Parameter]
     [ValidateNotNullOrEmpty]
     public string Context { get; set; }
 
     ///<summary>
-    /// The common parameter for specifying the location to find certificates for use in secure
-    /// connections.
+    /// The common parameter for connecting with TLS: the folder that holds the client
+    /// certificate (cert.pem), its key (key.pem) and optionally the authority that issued the
+    /// daemon's certificate (ca.pem).
     ///</summary>
     [Parameter]
     [ValidateNotNullOrEmpty]

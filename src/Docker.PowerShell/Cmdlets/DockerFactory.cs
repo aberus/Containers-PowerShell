@@ -1,7 +1,8 @@
 using System;
 using System.Collections;
+using System.IO;
 using Docker.DotNet;
-using Docker.DotNet.X509;
+using Docker.DotNet.Handler.Abstractions;
 using Docker.PowerShell.Support;
 
 namespace Docker.PowerShell.Cmdlets;
@@ -23,9 +24,10 @@ public static class DockerFactory
     /// </list>
     /// An <c>ssh://</c> endpoint from any of those sources is served by
     /// <c>Docker.DotNet.Ssh</c>, which tunnels through the local ssh client.
-    /// TLS material for remote hosts comes from the docker context, so
-    /// <paramref name="certificateLocation"/> is currently unused (the 4.x
-    /// <see cref="DockerClientBuilder"/> exposes no per-certificate hook).
+    /// <paramref name="certificateLocation"/> turns on TLS for any of them. Without it, and as
+    /// in the docker CLI, <c>DOCKER_TLS_VERIFY</c> does so for a host that is given by address,
+    /// with the certificates in <c>DOCKER_CERT_PATH</c>. Docker.DotNet does not load the
+    /// certificates that a docker context can hold.
     /// </summary>
     public static DockerClient CreateClient(string dockerHost, string context, string certificateLocation)
     {
@@ -38,26 +40,69 @@ public static class DockerFactory
         }
 
         // https://docs.docker.com/reference/api/engine/
-        var builder = new DockerClientBuilder().WithAuthProvider(AsyncUploadHandler.Provider);
+        var builder = new DockerClientBuilder();
+        IAuthProvider credentials = null;
+        if (!string.IsNullOrWhiteSpace(certificateLocation))
+        {
+            credentials = TlsCredentials.FromDirectory(certificateLocation);
+        }
 
         if (!string.IsNullOrWhiteSpace(dockerHost))
         {
             // An explicit host must win over any context and the default socket.
             var endpoint = new Uri(dockerHost);
 
+            if (credentials == null && IsNetworkScheme(endpoint.Scheme))
+            {
+                credentials = GetEnvironmentCredentials();
+
+                // Docker.DotNet would use plain HTTP for this address otherwise.
+                if (credentials == null && endpoint.Scheme == Uri.UriSchemeHttps)
+                {
+                    credentials = TlsCredentials.ServerOnly();
+                }
+            }
+
             builder = builder.WithEndpoint(endpoint);
         }
         else if (!string.IsNullOrWhiteSpace(context))
         {
-
             builder = builder.WithContext(context);
         }
 
-
-        return builder.Build();
+        return builder.WithAuthProvider(AsyncUploadHandler.AddTo(credentials)).Build();
     }
 
+    /// <summary>
+    /// The credentials that DOCKER_TLS_VERIFY asks for, or null when it is not set. Like the
+    /// docker CLI, any value counts, and the certificates default to those in its
+    /// configuration folder.
+    /// </summary>
+    private static IAuthProvider GetEnvironmentCredentials()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DOCKER_TLS_VERIFY")))
+        {
+            return null;
+        }
 
+        var directory = Environment.GetEnvironmentVariable("DOCKER_CERT_PATH");
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            directory = Environment.GetEnvironmentVariable("DOCKER_CONFIG");
+        }
+
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".docker");
+        }
+
+        return TlsCredentials.FromDirectory(directory);
+    }
+
+    private static bool IsNetworkScheme(string scheme)
+    {
+        return scheme == "tcp" || scheme == Uri.UriSchemeHttp || scheme == Uri.UriSchemeHttps;
+    }
 
     /// <summary>
     /// Creates a client from the parameters bound so far on the command line, for argument

@@ -23,13 +23,15 @@ internal sealed class AsyncUploadHandler : DelegatingHandler
 
     /// <summary>
     /// Adds the handler to a client. Docker.DotNet only lets an authentication provider wrap
-    /// its transport, so this is one that does no authentication. It is null, which selects
-    /// the default provider, on runtimes that do not need the handler.
+    /// its transport, so this wraps the one to use, which may be null for no authentication.
+    /// Returns that provider itself on runtimes that do not need the handler.
     /// </summary>
-    public static IAuthProvider Provider { get; } =
-        RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal)
-            ? new HandlerProvider()
-            : null;
+    public static IAuthProvider AddTo(IAuthProvider provider)
+    {
+        return RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal)
+            ? new HandlerProvider(provider ?? NoopAuthProvider.Instance)
+            : provider;
+    }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -43,9 +45,19 @@ internal sealed class AsyncUploadHandler : DelegatingHandler
 
     private sealed class HandlerProvider : IAuthProvider
     {
-        public bool TlsEnabled => false;
+        private readonly IAuthProvider _provider;
 
-        public HttpMessageHandler ConfigureHandler(HttpMessageHandler handler) => new AsyncUploadHandler(handler);
+        public HandlerProvider(IAuthProvider provider)
+        {
+            _provider = provider;
+        }
+
+        public bool TlsEnabled => _provider.TlsEnabled;
+
+        public HttpMessageHandler ConfigureHandler(HttpMessageHandler handler)
+        {
+            return new AsyncUploadHandler(_provider.ConfigureHandler(handler));
+        }
     }
 
     /// <summary>
