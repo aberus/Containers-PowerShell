@@ -43,7 +43,8 @@ Import-Module .\bin\Docker\Docker.psd1
 Import-Module .\bin\WSLC\WSLC.psd1
 ```
 
-`./build.ps1 -Install` also installs the Docker module for the current user of PowerShell 7.
+`./build.ps1 -Install` also installs both modules for the current user of PowerShell 7. Close other
+windows that have them loaded first.
 
 ## Usage
 

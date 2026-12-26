@@ -17,7 +17,7 @@ its help markdown does not match its cmdlets.
 #>
 [CmdletBinding()]
 param(
-    # Also install the Docker module for the current user of PowerShell 7.
+    # Also install both modules for the current user of PowerShell 7.
     [switch] $Install
 )
 
@@ -119,14 +119,18 @@ if ($Install) {
     $repository = "docker-build-$PID"
     Register-PSResourceRepository -Name $repository -Uri $folder -Trusted
     try {
-        Publish-PSResource -Path (Join-Path $PSScriptRoot 'bin\Docker') -Repository $repository
-        Install-PSResource -Name Docker -Repository $repository -Reinstall
+        foreach ($name in 'Docker', 'WSLC') {
+            Publish-PSResource -Path (Join-Path $PSScriptRoot "bin\$name") -Repository $repository
+            Install-PSResource -Name $name -Repository $repository -Reinstall
+        }
     }
     finally {
         Unregister-PSResourceRepository -Name $repository
     }
 
-    Get-InstalledPSResource -Name Docker | Sort-Object Version | Select-Object -Last 1
+    foreach ($name in 'Docker', 'WSLC') {
+        Get-InstalledPSResource -Name $name | Sort-Object Version | Select-Object -Last 1
+    }
 }
 
 # To regenerate a module's help markdown from scratch (this discards the hand-written prose):
