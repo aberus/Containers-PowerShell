@@ -1,146 +1,115 @@
-# THIS MODULE HAS BEEN DEPRECATED
+# Containers for PowerShell
 
-> Please note that due to low usage this module is no longer being actively maintained. It is recommended to use either the `Docker cli (docker.exe)` or try [Docker.DotNet](https://github.com/Microsoft/Docker.DotNet) directly.
+Two PowerShell modules for working with containers:
 
----
+* **Docker** manages a [Docker Engine](https://docs.docker.com/engine/), local or remote, running
+  Linux or Windows containers. It talks to the engine directly, so the `docker` command-line tool
+  is not needed.
+* **WSLC** manages Linux containers that run on Windows through
+  [WSL containers](https://learn.microsoft.com/en-us/windows/wsl/wsl-container), without Docker.
 
-# PowerShell for Docker
+Both use the same cmdlet names where they can. Those of WSLC have a `Wslc` prefix, so that the two
+can be used side by side: `New-Container` and `New-WslcContainer`.
 
-This repo contains a PowerShell module for the [Docker Engine](
-https://github.com/docker/docker/). It can be used as an alternative to the
-Docker command-line interface (`docker`), or along side it. It can target a
-Docker daemon running on any operating system that supports Docker, including
-both Windows and Linux.
+This is a fork of [Microsoft/Docker-PowerShell](https://github.com/microsoft/Docker-PowerShell),
+which Microsoft no longer maintains.
 
-Note that this module is still in alpha status and is likely to change rapidly.
+## Requirements
 
-## Dependencies
-* Windows, Windows Server, Nano Server, or PowerShell 6 supported host.
-* PowerShell 5 (available in Windows 10, Server 2016 Preview, or by installing
-  [WMF 5](https://www.microsoft.com/en-us/download/details.aspx?id=50395)) or
-  [PowerShell 6 Preview](https://github.com/powershell/powershell) (available for Windows, Linux, and Mac OS X)
-* A recent Docker endpoint, running either locally or on a remote machine.
-  [Container Quick Start for Windows Server](https://msdn.microsoft.com/en-us/virtualization/windowscontainers/quick_start/quick_start_windows_server)
-  [Container Quick Start for Windows 10](https://msdn.microsoft.com/en-us/virtualization/windowscontainers/quick_start/quick_start_windows_10)
-
-Note that there is no dependency on the Docker client.
-
-Currently, the Docker endpoint must support API version 1.24, which is still in
-development. Practically speaking, this means you will need a development build
-of Docker. If your Docker endpoint is running on Windows Server Technical Preview
-5, that should be new enough.
+| | Docker | WSLC |
+|---|---|---|
+| PowerShell | Windows PowerShell 5.1, or PowerShell 7.6 or later | PowerShell 7.6 or later |
+| Runs containers with | a Docker Engine | WSL 3.0 or later on Windows; networks and capabilities need WSL 3.1 |
 
 ## Installation
-See our [Releases](https://github.com/Microsoft/Docker-PowerShell/releases) page for current releases
-of Docker PowerShell, or you can build and install the latest code as described below. Feedback and
-contributions welcome!
 
-### Installing from Source
+The modules are not published, so build them from source. The `Docker` module in the PowerShell
+Gallery is a different one.
 
-On Windows, with PowerShell 7.6 or later and the .NET 10 SDK, run this in the root of the repo:
+You need Windows, PowerShell 7.6 or later, the
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the PlatyPS module, which
+compiles the help:
 
-    > Install-PSResource Microsoft.PowerShell.PlatyPS
+```powershell
+Install-PSResource Microsoft.PowerShell.PlatyPS
+./build.ps1
+```
 
-    > ./build.ps1 -Install
+This builds the modules into `bin\Docker` and `bin\WSLC`. Import them from there, or copy the
+folders to a directory in `$env:PSModulePath`:
 
-This builds the modules and installs the Docker module for the current user of PowerShell 7.
-Without `-Install`, the script only builds the modules, into `bin\Docker` and `bin\WSLC`. To use
-the Docker module in Windows PowerShell 5.1, import `bin\Docker\Docker.psd1` there.
+```powershell
+Import-Module .\bin\Docker\Docker.psd1
+Import-Module .\bin\WSLC\WSLC.psd1
+```
 
-The WSLC tests need Pester 5 or later and WSL 3.0 or later. They run in a temporary session of
-their own:
+`./build.ps1 -Install` also installs the Docker module for the current user of PowerShell 7.
 
-    > Invoke-Pester .\test\pester\wslc
+## Usage
 
-#### Need an offline workflow?
+### Docker
 
-From an internet connected machine:
+```powershell
+# Run a command in a container that is removed afterwards.
+Invoke-ContainerImage alpine -RemoveAutomatically -Command echo, hello
 
-    > Save-Module -Name Docker -Path .
+# Create a container with limits, and start it.
+$hostConfig = New-ContainerHostConfig -Memory 512m -Cpus 1.5
+New-Container nginx -Name web -HostConfiguration $hostConfig | Start-Container
+Get-Container
+```
 
-Copy the entire folder `.\Docker` to the destination at: `%ProgramFiles%\WindowsPowerShell\Modules`
+The cmdlets connect to the engine that the `docker` command would use: the one in `DOCKER_HOST`,
+else the current Docker context, else the local engine. Use `-HostAddress` or `-Context` to
+choose another. `-Context` has no effect while `DOCKER_HOST` is set.
 
-## Contributions
-We welcome contributions to this project in the form of issues (bugs,
-suggestions, proposals, etc.) and pull requests.
+### WSLC
 
-For pull requests, we do require that you sign the [Microsoft Contribution
-License Agreement](https://cla.microsoft.com/). It is a simple process that you
-only need to complete once.
+```powershell
+# Run a command in a container that is removed afterwards.
+Invoke-WslcContainerImage alpine -RemoveAutomatically -Command echo, hello
 
-This project has adopted the [Microsoft Open Source Code of
-Conduct](https://opensource.microsoft.com/codeofconduct/). For more information
-see the [Code of Conduct
-FAQ](https://opensource.microsoft.com/codeofconduct/faq/) or contact
-[opencode@microsoft.com](mailto:opencode@microsoft.com) with any additional
-questions or comments.
+# Run a container as a PowerShell job, and keep its output.
+$files = Invoke-WslcContainerImage alpine -AsJob -Command ls, /etc | Receive-Job -Wait
 
-## Compilation
-### Before Compiling: Git submodules for Docker.DotNet
-This project uses Docker.DotNet as a git submodule (`git submodule --help` to
-view manual pages for submodule).  When first starting a new clone of
-Docker.Powershell, this requires one-time initializtion of the submodule with
-`git submodule update --init` to prepare the directories used by the
-submodule. When making changes to Docker.PowerShell that use corresponding
-changes made to Docker.DotNet master branch, use `git submodule update --remote`
-to sync the submodule to the latest in master, and include the updated commit id
-for the submodule in the changes submitted to Docker.Powershell.
+# Start a web server in the background, on port 8080 of this computer.
+Invoke-WslcContainerImage nginx -Name web -Publish 8080:80 -Detach
+Get-WslcContainer
+```
 
-### Compiling with DotNet CLI
-To compile this project, you need the following:
-* A recent build of the [.NET Core SDK](https://github.com/dotnet/cli/releases)
-* The .NET 4.6 and 4.5 SDKs. You get these either by:
-  * Installing Visual Studio 2015 or
-  * Downloading the [.NET 4.6 Targeting
-Pack](https://www.microsoft.com/en-us/download/details.aspx?id=48136)
-and the [Windows SDK for Windows 8 with .NET Framework 4.5](https://developer.microsoft.com/en-us/windows/downloads/windows-8-sdk)
+### Help
 
-Once these are installed, you can run:
+All cmdlets are documented: see the lists for [Docker](src/Docker.PowerShell/Help/Docker.md) and
+[WSLC](src/WSLC.PowerShell/Help/WSLC.md), or use `Get-Help New-Container`.
 
-    > dotnet restore
+## Development
 
-    > dotnet publish .\src\Docker.PowerShell -o .\src\Docker.PowerShell\bin\Module\Docker -f net46
+### Tests
 
-or for a module targetted at cross-platform PowerShell:
+The WSLC tests need Pester 5 or later and the modules built by `build.ps1`. They run in a
+temporary session of their own:
 
-    > dotnet restore
+```powershell
+Invoke-Pester .\test\pester\wslc
+```
 
-    > dotnet publish .\src\Docker.PowerShell -o .\src\Docker.PowerShell\bin\Module\Docker -f netstandard1.6
+### Help files
 
-This will produce the PowerShell module at
-`.\src\Docker.PowerShell\bin\Module\Docker` in the project folder.
+The help is written in the markdown files in each module's `Help` folder. The build fails if a
+cmdlet has no help file, or if a file does not match the parameters of its cmdlet. When you change
+a cmdlet, edit its file by hand; `Update-MarkdownCommandHelp` duplicates existing text.
 
-You will only need to run `dotnet restore` once unless you pull changes that
-update the project dependencies in project.json.
+For a new cmdlet, generate a file, fill in the placeholders and move it to the `Help` folder:
 
-### Updating Help Markdown Files
-This codebase includes markdown files corresponding to the help information for
-each of the cmdlets. This markdown is generated and consumed by the
-[platyPS PowerShell module](https://github.com/PowerShell/platyPS). You should use
-the platyPS cmdlets to update and refresh the markdown files to reflect any changes
-made to the structure or behavior of the cmdlets.  Follow the instructions on the
-platyPS github readme to get the module installed, and then after imported the
-Docker module with your changes compiled in, run:
+```powershell
+Import-Module .\bin\Docker\Docker.psd1
+New-MarkdownCommandHelp -CommandInfo (Get-Command New-Container) -OutputFolder .\bin\help
+```
 
-    > New-MarkdownHelp -Module Docker -OutputFolder .\src\Docker.Powershell\Help -ErrorAction SilentlyContinue
+## Contributing
 
-    > Update-MarkdownHelp -Path .\src\Docker.PowerShell\Help
+Pull requests are welcome.
 
-This will create new entries for any added parameters in existing cmdlets, as well as
-new markdown files for any new cmdlets, leaving placeholder text for the descriptions
-and examples. Please keep the descriptions of any existing or new parameters or cmdlets
-up-to-date with any changes to the implementation.
+## License
 
-### Visual Studio Code
-If you use [Visual Studio Code](https://code.visualstudio.com/) as your editor,
-you will find three tasks pre-defined in the top-level directory:
-* `restore` will perform `dotnet restore` across the whole project to reload any
-  dependencies.
-* `build` will perform the `dotnet publish` command with the arguments listed in
-  the compilation section above.
-* `test` will launch a new powershell window with the module loaded for manual
-  testing.
-* `update-help` will use powershell to run the New-MarkdownHelp and
-  Update-MarkdownHelp cmdlets with the arguments necessary to generate any
-  updates to the help markdown files. NOTE: This requires the platyPS module
-  and uses the most recently built local Docker module.
+[MIT](LICENSE)
