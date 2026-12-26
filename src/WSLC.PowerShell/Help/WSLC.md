@@ -5,7 +5,7 @@ HelpInfoUri:
 Locale: en-US
 Module Guid: 278c74c6-9601-4c73-b3d4-90391b95ce10
 Module Name: WSLC
-ms.date: 12/25/2026
+ms.date: 12/26/2026
 PlatyPS schema version: 2024-05-01
 title: WSLC Module
 ---
@@ -21,6 +21,9 @@ with the `Wslc` noun prefix from the module manifest's `DefaultCommandPrefix`, s
 can be loaded alongside Docker.PowerShell, which exports the same names: `New-Container` is
 invoked as `New-WslcContainer`. Import with `Import-Module WSLC -Prefix <other>` to choose a
 different prefix.
+
+`Invoke-ContainerImage` and `Start-Container` can run a container as a PowerShell job with
+`-AsJob`. The standard job cmdlets, such as `Receive-Job` and `Stop-Job`, then work on it.
 
 ## WSLC
 

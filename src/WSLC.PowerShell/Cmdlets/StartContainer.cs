@@ -1,5 +1,4 @@
 using System.Management.Automation;
-using System.Text;
 using System.Threading.Tasks;
 using Microsoft.WSL.Containers;
 using WSLC.PowerShell.Support;
@@ -9,7 +8,7 @@ namespace WSLC.PowerShell.Cmdlets;
 [Cmdlet(VerbsLifecycle.Start, "Container",
         SupportsShouldProcess = true,
         DefaultParameterSetName = CommonParameterSetNames.Default)]
-[OutputType(typeof(Container))]
+[OutputType(typeof(Container), typeof(ContainerJob))]
 public class StartContainer : MultiContainerOperationCmdlet
 {
     #region Parameters
@@ -38,9 +37,32 @@ public class StartContainer : MultiContainerOperationCmdlet
     [Parameter]
     public SwitchParameter PassThru { get; set; }
 
+    /// <summary>
+    /// If specified, the container runs as a PowerShell job, which is output instead of the
+    /// container. The job holds the container's output and ends when it exits.
+    /// </summary>
+    [Parameter]
+    public SwitchParameter AsJob { get; set; }
+
+    /// <summary>
+    /// A name for the job, instead of the container's. Implies -AsJob.
+    /// </summary>
+    [Parameter]
+    [ValidateNotNullOrEmpty]
+    public string? JobName { get; set; }
+
     #endregion
 
     #region Overrides
+
+    protected override void BeginProcessing()
+    {
+        AsJob |= JobName is not null;
+        if (AsJob && (Attach || Input || PassThru))
+        {
+            throw new PSArgumentException("-AsJob cannot be combined with -Attach, -Input or -PassThru.");
+        }
+    }
 
     protected override async Task ProcessRecordAsync()
     {
@@ -52,12 +74,17 @@ public class StartContainer : MultiContainerOperationCmdlet
             }
 
             var container = resolve();
+            if (AsJob)
+            {
+                WriteJob(container, JobName);
+                continue;
+            }
+
             if (Attach)
             {
-                await ProcessOperations.AttachAndWaitAsync(
+                await ProcessOperations.AttachToHostAsync(
                     container.InitProcess,
-                    data => Host.UI.Write(Encoding.UTF8.GetString(data)),
-                    data => Host.UI.Write(Encoding.UTF8.GetString(data)),
+                    Host.UI,
                     container.Start,
                     CmdletCancellationToken,
                     forwardInput: Input);

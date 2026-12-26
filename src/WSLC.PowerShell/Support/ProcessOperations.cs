@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Management.Automation.Host;
+using System.Text;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -128,6 +130,28 @@ internal static class ProcessOperations
                 Task.Delay(OutputDrainTimeout)).ConfigureAwait(false);
             chunks.Writer.TryComplete();
         }
+    }
+
+    /// <summary>
+    /// As <see cref="AttachAndWaitAsync"/>, writing the output to the PowerShell host.
+    /// </summary>
+    public static Task<int> AttachToHostAsync(
+        Process process,
+        PSHostUserInterface host,
+        Action start,
+        CancellationToken cancellationToken,
+        bool forwardInput = false)
+    {
+        // A character can be split over two chunks, so each stream keeps its own decoder.
+        var output = Encoding.UTF8.GetDecoder();
+        var error = Encoding.UTF8.GetDecoder();
+        return AttachAndWaitAsync(
+            process,
+            data => host.Write(output.Decode(data)),
+            data => host.Write(error.Decode(data)),
+            start,
+            cancellationToken,
+            forwardInput);
     }
 
     private static bool HasExited(Process process)

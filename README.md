@@ -47,6 +47,11 @@ This builds the modules and installs the Docker module for the current user of P
 Without `-Install`, the script only builds the modules, into `bin\Docker` and `bin\WSLC`. To use
 the Docker module in Windows PowerShell 5.1, import `bin\Docker\Docker.psd1` there.
 
+The WSLC tests need Pester 5 or later and WSL 3.0 or later. They run in a temporary session of
+their own:
+
+    > Invoke-Pester .\test\pester\wslc
+
 #### Need an offline workflow?
 
 From an internet connected machine:

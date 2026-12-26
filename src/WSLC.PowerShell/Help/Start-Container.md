@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/Start-Container.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 09/29/2026
+ms.date: 12/26/2026
 PlatyPS schema version: 2024-05-01
 title: Start-Container
 ---
@@ -20,15 +20,17 @@ Starts a container.
 ### Default (Default)
 
 ```
-Start-Container [-ContainerIdOrName] <string[]> [-Attach] [-Input] [-PassThru] [-Session <Session>]
- [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Start-Container [-ContainerIdOrName] <string[]> [-Attach] [-Input] [-PassThru] [-AsJob]
+ [-JobName <string>] [-Session <Session>] [-SessionName <string>] [-WhatIf] [-Confirm]
+ [<CommonParameters>]
 ```
 
 ### ContainerObject
 
 ```
-Start-Container [-Container] <Container[]> [-Attach] [-Input] [-PassThru] [-Session <Session>]
- [-SessionName <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+Start-Container [-Container] <Container[]> [-Attach] [-Input] [-PassThru] [-AsJob]
+ [-JobName <string>] [-Session <Session>] [-SessionName <string>] [-WhatIf] [-Confirm]
+ [<CommonParameters>]
 ```
 
 ## ALIASES
@@ -37,7 +39,7 @@ This cmdlet has no aliases.
 
 ## DESCRIPTION
 
-Starts one or more containers that have already been created. With -Attach the container’s output is written to the console and the cmdlet waits for its init process to exit.
+Starts one or more containers that have already been created. With -Attach the container’s output is written to the console and the cmdlet waits for its init process to exit. With -AsJob the container runs as a PowerShell job.
 
 ## EXAMPLES
 
@@ -57,7 +59,37 @@ Starts a container and streams its output until it exits
 PS C:\> Start-WslcContainer build -Attach
 ```
 
+### Example 3
+
+Starts a container as a job and shows its output so far
+
+```powershell
+PS C:\> $job = Start-WslcContainer build -AsJob
+PS C:\> Receive-Job $job -Keep
+```
+
 ## PARAMETERS
+
+### -AsJob
+
+Runs the container as a PowerShell job and outputs the job instead of the container. Receive-Job returns what the container writes to standard output, a line at a time, and reports standard error as errors. The job ends when the container exits, and fails if the exit code is not zero. Stop-Job stops the container. Cannot be combined with -Attach, -Input or -PassThru.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
 
 ### -Attach
 
@@ -156,6 +188,27 @@ DefaultValue: ''
 SupportsWildcards: false
 Aliases:
 - Interactive
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -JobName
+
+A name for the job, instead of the name of the container. Implies -AsJob.
+
+```yaml
+Type: System.String
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
 ParameterSets:
 - Name: (All)
   Position: Named
@@ -273,6 +326,8 @@ The containers to operate on.
 ## OUTPUTS
 
 ### Microsoft.WSL.Containers.Container
+
+### WSLC.PowerShell.Support.ContainerJob
 
 ## NOTES
 

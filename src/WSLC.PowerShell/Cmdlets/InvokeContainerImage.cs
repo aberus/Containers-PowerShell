@@ -1,5 +1,4 @@
 using System.Management.Automation;
-using System.Text;
 using System.Threading.Tasks;
 using Microsoft.WSL.Containers;
 using WSLC.PowerShell.Support;
@@ -10,7 +9,7 @@ namespace WSLC.PowerShell.Cmdlets;
         SupportsShouldProcess = true,
         DefaultParameterSetName = CommonParameterSetNames.Default)]
 [Alias("Run-ContainerImage", "Run-Container")]
-[OutputType(typeof(Container))]
+[OutputType(typeof(Container), typeof(ContainerJob))]
 public class InvokeContainerImage : CreateContainerCmdlet
 {
     #region Parameters
@@ -36,11 +35,34 @@ public class InvokeContainerImage : CreateContainerCmdlet
     [Parameter]
     public SwitchParameter Detach { get; set; }
 
+    /// <summary>
+    /// If specified, the container runs as a PowerShell job, which is output instead of the
+    /// container. The job holds the container's output and ends when it exits.
+    /// </summary>
+    [Parameter]
+    public SwitchParameter AsJob { get; set; }
+
+    /// <summary>
+    /// A name for the job, instead of the container's. Implies -AsJob.
+    /// </summary>
+    [Parameter]
+    [ValidateNotNullOrEmpty]
+    public string? JobName { get; set; }
+
     #endregion
 
     private Container? createdContainer;
 
     #region Overrides
+
+    protected override void BeginProcessing()
+    {
+        AsJob |= JobName is not null;
+        if (AsJob && (Detach || Input || PassThru))
+        {
+            throw new PSArgumentException("-AsJob cannot be combined with -Detach, -Input or -PassThru.");
+        }
+    }
 
     /// <summary>
     /// Creates a new container from the image, starts it, and optionally streams its
@@ -66,16 +88,21 @@ public class InvokeContainerImage : CreateContainerCmdlet
                 Name,
                 container);
 
+            if (AsJob)
+            {
+                WriteJob(container, JobName);
+                continue;
+            }
+
             if (Detach)
             {
                 container.Start();
             }
             else
             {
-                await ProcessOperations.AttachAndWaitAsync(
+                await ProcessOperations.AttachToHostAsync(
                     container.InitProcess,
-                    data => Host.UI.Write(Encoding.UTF8.GetString(data)),
-                    data => Host.UI.Write(Encoding.UTF8.GetString(data)),
+                    Host.UI,
                     container.Start,
                     CmdletCancellationToken,
                     forwardInput: Input);

@@ -157,6 +157,26 @@ public abstract class WslcCmdlet : PSCmdlet
         CompleteProgress(progressId, $"Pulling {image}", "Completed");
     }
 
+    /// <summary>
+    /// Starts a container as a job of this PowerShell session and writes the job.
+    /// </summary>
+    protected void WriteJob(Container container, string? name)
+    {
+        // A piped container can belong to another session than the one the cmdlet targets.
+        var sessionName = WslcRuntime.GetContainerSessionName(container);
+        var session = sessionName is not null && WslcRuntime.TryGetSession(sessionName, out var owner) && owner is not null
+            ? owner
+            : WslcSession;
+
+        var job = ContainerJob.Start(
+            session,
+            container.Id,
+            name ?? WslcRuntime.GetContainerName(container) ?? container.Id,
+            MyInvocation.Line.Trim());
+        ContainerJobSourceAdapter.Register(JobManager, job);
+        WriteObject(job);
+    }
+
     #endregion
 
     #region Progress reporting

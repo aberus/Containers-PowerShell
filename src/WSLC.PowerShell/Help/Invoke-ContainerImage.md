@@ -21,24 +21,24 @@ Creates a container from an image and starts it.
 
 ```
 Invoke-ContainerImage [-ImageIdOrName] <string[]> [[-Command] <string[]>] [-RemoveAutomatically]
- [-PassThru] [-Detach] [-Name <string>] [-Publish <string[]>] [-Environment <string[]>]
- [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>] [-Network <string[]>]
- [-NetworkAlias <string[]>] [-IPv4Address <string>] [-IPv6Address <string>] [-Hostname <string>]
- [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-CapAdd <string[]>]
- [-CapDrop <string[]>] [-Input] [-Session <Session>] [-SessionName <string>] [-WhatIf] [-Confirm]
- [<CommonParameters>]
+ [-PassThru] [-Detach] [-AsJob] [-JobName <string>] [-Name <string>] [-Publish <string[]>]
+ [-Environment <string[]>] [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>]
+ [-Network <string[]>] [-NetworkAlias <string[]>] [-IPv4Address <string>] [-IPv6Address <string>]
+ [-Hostname <string>] [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>]
+ [-CapAdd <string[]>] [-CapDrop <string[]>] [-Input] [-Session <Session>] [-SessionName <string>]
+ [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImageObject
 
 ```
 Invoke-ContainerImage [-Image] <ImageInfo[]> [[-Command] <string[]>] [-RemoveAutomatically]
- [-PassThru] [-Detach] [-Name <string>] [-Publish <string[]>] [-Environment <string[]>]
- [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>] [-Network <string[]>]
- [-NetworkAlias <string[]>] [-IPv4Address <string>] [-IPv6Address <string>] [-Hostname <string>]
- [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>] [-CapAdd <string[]>]
- [-CapDrop <string[]>] [-Input] [-Session <Session>] [-SessionName <string>] [-WhatIf] [-Confirm]
- [<CommonParameters>]
+ [-PassThru] [-Detach] [-AsJob] [-JobName <string>] [-Name <string>] [-Publish <string[]>]
+ [-Environment <string[]>] [-Volume <string[]>] [-NetworkingMode <ContainerNetworkingMode>]
+ [-Network <string[]>] [-NetworkAlias <string[]>] [-IPv4Address <string>] [-IPv6Address <string>]
+ [-Hostname <string>] [-Domainname <string>] [-EnableGpu] [-WorkingDirectory <string>]
+ [-CapAdd <string[]>] [-CapDrop <string[]>] [-Input] [-Session <Session>] [-SessionName <string>]
+ [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## ALIASES
@@ -47,7 +47,7 @@ This cmdlet has the following aliases: "Run-ContainerImage", "Run-Container".
 
 ## DESCRIPTION
 
-Creates a container from an image, starts it, and streams its output until the init process exits. An image that the session does not have is pulled first. Use -Detach to leave the container running in the background, or -RemoveAutomatically for a container that is discarded when it exits.
+Creates a container from an image, starts it, and streams its output until the init process exits. An image that the session does not have is pulled first. Use -Detach to leave the container running in the background, -AsJob to run it as a PowerShell job, or -RemoveAutomatically for a container that is discarded when it exits.
 
 ## EXAMPLES
 
@@ -83,7 +83,37 @@ Runs a container on a user-defined network with an added capability
 PS C:\> Invoke-WslcContainerImage alpine -RemoveAutomatically -Network backend -CapAdd NET_ADMIN -- ip link
 ```
 
+### Example 5
+
+Runs a container as a job, then waits for it and keeps its output
+
+```powershell
+PS C:\> $job = Invoke-WslcContainerImage alpine -RemoveAutomatically -AsJob -- ls /etc
+PS C:\> $files = $job | Receive-Job -Wait -AutoRemoveJob
+```
+
 ## PARAMETERS
+
+### -AsJob
+
+Runs the container as a PowerShell job and outputs the job instead of the container. Receive-Job returns what the container writes to standard output, a line at a time, and reports standard error as errors. The job ends when the container exits, and fails if the exit code is not zero. Stop-Job stops the container. Cannot be combined with -Detach, -Input or -PassThru.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
 
 ### -CapAdd
 
@@ -443,6 +473,27 @@ AcceptedValues: []
 HelpMessage: ''
 ```
 
+### -JobName
+
+A name for the job, instead of the name of the container. Implies -AsJob.
+
+```yaml
+Type: System.String
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
 ### -Name
 
 The name to give the new container. Defaults to the container id.
@@ -758,6 +809,8 @@ The images to operate on.
 ## OUTPUTS
 
 ### Microsoft.WSL.Containers.Container
+
+### WSLC.PowerShell.Support.ContainerJob
 
 ## NOTES
 

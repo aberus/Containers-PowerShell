@@ -114,10 +114,9 @@ public class StartContainerProcess : SingleContainerOperationCmdlet
         }
         else
         {
-            var exitCode = await ProcessOperations.AttachAndWaitAsync(
+            var exitCode = await ProcessOperations.AttachToHostAsync(
                 process,
-                data => Host.UI.Write(Encoding.UTF8.GetString(data)),
-                data => Host.UI.Write(Encoding.UTF8.GetString(data)),
+                Host.UI,
                 process.Start,
                 CmdletCancellationToken,
                 forwardInput: Input);
