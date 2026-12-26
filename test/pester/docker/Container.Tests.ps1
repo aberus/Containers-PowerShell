@@ -114,6 +114,39 @@ Describe 'Containers' -Skip:$skip {
         $container | Wait-Container -ErrorAction Stop
     }
 
+    Context 'that are attached' -Skip:([Console]::IsOutputRedirected) {
+        # The output goes straight to the console, which is why these need one.
+        It 'report a failing exit code, and are still removed' {
+            { Invoke-ContainerImage alpine:latest -Name "$prefix-code" @offline -RemoveAutomatically -Command sh, -c, 'exit 4' -ErrorAction Stop } |
+                Should -Throw '*exit code: 4*'
+            Get-TestContainer code | Should -BeNullOrEmpty
+        }
+
+        It 'report it once, and still return the container' {
+            $container = Invoke-ContainerImage alpine:latest -Name "$prefix-once" @offline -PassThru -Command sh, -c, 'exit 4' -ErrorVariable problems -ErrorAction SilentlyContinue
+            $container.State | Should -Be 'exited'
+            $problems | Should -HaveCount 1
+        }
+
+        It 'report it when the daemon removes the container' {
+            $automatic = New-ContainerHostConfig -NetworkMode none -AutoRemove
+            { Invoke-ContainerImage alpine:latest -Name "$prefix-auto" -HostConfiguration $automatic -Command sh, -c, 'sleep 0.5; exit 4' -ErrorAction Stop } |
+                Should -Throw '*exit code: 4*'
+        }
+
+        It 'report it when an existing container is started' {
+            $container = New-Container alpine:latest -Name "$prefix-existing" @offline -Command sh, -c, 'exit 4' -ErrorAction Stop
+            { $container | Start-Container -Attach -ErrorAction Stop } | Should -Throw '*exit code: 4*'
+            { $container | Start-Container -ErrorAction Stop } | Should -Not -Throw
+        }
+
+        It 'report that of a command in a running container' {
+            $container = Invoke-ContainerImage alpine:latest -Name "$prefix-exec" @offline -Detach -PassThru -Command sleep, 100 -ErrorAction Stop
+            { $container | Start-ContainerProcess -Command sh, -c, 'exit 4' -ErrorAction Stop } | Should -Throw '*exit code: 4*'
+            { $container | Start-ContainerProcess -Command true -ErrorAction Stop } | Should -Not -Throw
+        }
+    }
+
     It 'can be run attached, and removed afterwards' -Skip:([Console]::IsOutputRedirected) {
         # The output goes straight to the console, which is why this needs one.
         Invoke-ContainerImage alpine:latest -Name "$prefix-attached" @offline -RemoveAutomatically -Command echo, attached -ErrorAction Stop

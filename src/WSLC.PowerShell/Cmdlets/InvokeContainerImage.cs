@@ -94,13 +94,14 @@ public class InvokeContainerImage : CreateContainerCmdlet
                 continue;
             }
 
+            var exitCode = 0;
             if (Detach)
             {
                 container.Start();
             }
             else
             {
-                await ProcessOperations.AttachToHostAsync(
+                exitCode = await ProcessOperations.AttachToHostAsync(
                     container.InitProcess,
                     Host.UI,
                     container.Start,
@@ -112,6 +113,8 @@ public class InvokeContainerImage : CreateContainerCmdlet
             {
                 WriteObject(container);
             }
+
+            WriteExitCodeError(exitCode);
         }
     }
 

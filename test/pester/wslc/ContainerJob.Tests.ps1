@@ -87,6 +87,33 @@ Describe 'Attached output' {
     }
 }
 
+Describe 'A failing exit code' {
+    It 'is an error when running an image, which still removes the container' {
+        { Invoke-WslcContainerImage alpine @session -Name failed -RemoveAutomatically -Command sh, -c, 'exit 4' -ErrorAction Stop } |
+            Should -Throw '*exit code: 4*'
+        { Get-WslcContainer failed @session -ErrorAction Stop } | Should -Throw
+    }
+
+    It 'is reported once, and the container is still returned' {
+        $container = Invoke-WslcContainerImage alpine @session -PassThru -Command sh, -c, 'exit 4' -ErrorVariable problems -ErrorAction SilentlyContinue
+        $container.State | Should -Be 'Exited'
+        $problems | Should -HaveCount 1
+    }
+
+    It 'is an error when starting a container with -Attach, but not without' {
+        $container = New-WslcContainer alpine @session -Command sh, -c, 'exit 4'
+        { $container | Start-WslcContainer @session -Attach -ErrorAction Stop } | Should -Throw '*exit code: 4*'
+        { $container | Start-WslcContainer @session -ErrorAction Stop } | Should -Not -Throw
+    }
+
+    It 'is an error for a command in a running container' {
+        $container = New-WslcContainer alpine @session -Command sleep, 100
+        $container | Start-WslcContainer @session
+        { $container | Start-WslcContainerProcess @session -Command sh, -c, 'exit 4' -ErrorAction Stop } | Should -Throw '*exit code: 4*'
+        { $container | Start-WslcContainerProcess @session -Command true -ErrorAction Stop } | Should -Not -Throw
+    }
+}
+
 Describe 'A container that has exited' {
     BeforeAll {
         # Counts its runs in a file.

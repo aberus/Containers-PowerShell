@@ -107,6 +107,16 @@ public class StartContainerProcess : SingleContainerOperationCmdlet
 
             using var stream = await DkrClient.Exec.StartContainerExecAsync(procCreateResponse.ID, execStart, CmdletCancellationToken);
             await stream.CopyToConsoleAsync(Terminal, Input, CmdletCancellationToken);
+
+            // The output can end a little before the process does.
+            var process = await DkrClient.Exec.InspectContainerExecAsync(procCreateResponse.ID, CmdletCancellationToken);
+            while (process.Running)
+            {
+                await Task.Delay(50, CmdletCancellationToken);
+                process = await DkrClient.Exec.InspectContainerExecAsync(procCreateResponse.ID, CmdletCancellationToken);
+            }
+
+            WriteExitCodeError(process.ExitCode);
         }
     }
 

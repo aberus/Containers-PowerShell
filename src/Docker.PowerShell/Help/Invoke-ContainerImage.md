@@ -58,7 +58,7 @@ Run-Container, Run-ContainerImage
 
 ## DESCRIPTION
 
-Runs a container from an existing image. Aliased as "Run-Container".
+Runs a container from an existing image. Aliased as "Run-Container". Unless -Detach is given, waits for the container to exit, and reports a non-zero exit code as an error.
 
 ## EXAMPLES
 

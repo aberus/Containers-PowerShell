@@ -80,9 +80,10 @@ public class StartContainer : MultiContainerOperationCmdlet
                 continue;
             }
 
+            var exitCode = 0;
             if (Attach)
             {
-                await ProcessOperations.AttachToHostAsync(
+                exitCode = await ProcessOperations.AttachToHostAsync(
                     container.InitProcess,
                     Host.UI,
                     () => WslcRuntime.StartContainer(container),
@@ -98,6 +99,8 @@ public class StartContainer : MultiContainerOperationCmdlet
             {
                 WriteObject(container);
             }
+
+            WriteExitCodeError(exitCode);
         }
     }
 

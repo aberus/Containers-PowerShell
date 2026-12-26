@@ -240,38 +240,63 @@ internal static class ContainerOperations
     /// <param name="containerId">The container ID.</param>
     /// <param name="attachParams">The attach parameters.</param>
     /// <param name="isTTY">Indicates whether the container is running in TTY mode.</param>
-    internal static async Task StartContainerAsync(
+    /// <param name="autoRemove">Whether the daemon removes the container when it exits.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The exit code when attached, or null when not attached or not known.</returns>
+    internal static async Task<long?> StartContainerAsync(
         DockerClient client,
         string containerId,
         ContainerAttachParameters attachParams,
         bool? isTTY,
-        ContainerStartParameters startParams,
+        bool autoRemove,
         CancellationToken token)
     {
-        MultiplexedStream stream = null;
-        Task streamTask = null;
+        if (attachParams == null)
+        {
+            await StartAsync();
+            return null;
+        }
 
+        using var waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Task<ContainerWaitResponse> removed = null;
         try
         {
-            if (attachParams != null)
+            using (var stream = await client.Containers.AttachContainerAsync(containerId, attachParams, token))
             {
-                stream = await client.Containers.AttachContainerAsync(containerId, attachParams, token);
-                streamTask = stream.CopyToConsoleAsync(isTTY.GetValueOrDefault(), attachParams.Stdin.GetValueOrDefault(), token);
+                var streamTask = stream.CopyToConsoleAsync(isTTY.GetValueOrDefault(), attachParams.Stdin.GetValueOrDefault(), token);
+                if (autoRemove)
+                {
+                    // It is gone once it has exited, so ask for the exit code beforehand.
+                    removed = client.Containers.WaitContainerAsync(
+                        containerId, new ContainerWaitParameters { Condition = "removed" }, waitCancellation.Token);
+                }
+
+                await StartAsync();
+                await streamTask;
             }
 
+            return (await (removed ?? client.Containers.WaitContainerAsync(containerId, token))).StatusCode;
+        }
+        catch (DockerContainerNotFoundException) when (removed?.IsFaulted == true)
+        {
+            // It was removed before the daemon got the question.
+            return null;
+        }
+        finally
+        {
+            if (removed is { IsCompleted: false })
+            {
+                waitCancellation.Cancel();
+                _ = removed.ContinueWith(t => t.Exception, TaskScheduler.Default);
+            }
+        }
+
+        async Task StartAsync()
+        {
             if (!await client.Containers.StartContainerAsync(containerId, new ContainerStartParameters()))
             {
                 throw new ApplicationFailedException("The container has already started.");
             }
-
-            if (attachParams != null)
-            {
-                await streamTask;
-            }
-        }
-        finally
-        {
-            stream?.Dispose();
         }
     }
 }

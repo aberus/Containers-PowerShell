@@ -47,7 +47,7 @@ This cmdlet has the following aliases: "Run-ContainerImage", "Run-Container".
 
 ## DESCRIPTION
 
-Creates a container from an image, starts it, and streams its output until the init process exits. An image that the session does not have is pulled first. Use -Detach to leave the container running in the background, -AsJob to run it as a PowerShell job, or -RemoveAutomatically for a container that is discarded when it exits.
+Creates a container from an image, starts it, and streams its output until the init process exits. A non-zero exit code is reported as an error. An image that the session does not have is pulled first. Use -Detach to leave the container running in the background, -AsJob to run it as a PowerShell job, or -RemoveAutomatically for a container that is discarded when it exits.
 
 ## EXAMPLES
 

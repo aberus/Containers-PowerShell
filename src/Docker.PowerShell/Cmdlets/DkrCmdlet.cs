@@ -2,6 +2,7 @@
 using Docker.DotNet;
 using System.Threading;
 using System.Threading.Tasks;
+using Docker.PowerShell.Objects;
 using Docker.PowerShell.Support;
 using System;
 
@@ -159,6 +160,23 @@ public abstract class DkrCmdlet : PSCmdlet
     protected virtual Task StopProcessingAsync()
     {
         return Task.CompletedTask;
+    }
+
+    #endregion
+
+    #region Exit codes
+
+    /// <summary>
+    /// Reports a non-zero exit code of an attached container or process as an error, as
+    /// Wait-Container does. It does not end the pipeline, so the other inputs still run.
+    /// </summary>
+    protected void WriteExitCodeError(long? exitCode)
+    {
+        if (exitCode is not (null or 0))
+        {
+            WriteError(new ErrorRecord(
+                new ContainerProcessExitException(exitCode.Value), "ContainerProcessFailed", ErrorCategory.NotSpecified, null));
+        }
     }
 
     #endregion

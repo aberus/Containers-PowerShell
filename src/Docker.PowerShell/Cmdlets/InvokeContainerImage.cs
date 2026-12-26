@@ -93,12 +93,12 @@ public class InvokeContainerImage : CreateContainerCmdlet
                     };
                 }
 
-                await ContainerOperations.StartContainerAsync(
+                var exitCode = await ContainerOperations.StartContainerAsync(
                     DkrClient,
                     createResult.ID,
                     attachParams,
                     Terminal,
-                    null,
+                    HostConfiguration?.AutoRemove == true,
                     CmdletCancellationToken);
 
                 if (RemoveAutomatically && !Detach)
@@ -110,6 +110,8 @@ public class InvokeContainerImage : CreateContainerCmdlet
                 {
                     WriteObject((await ContainerOperations.GetContainersByIdAsync(createResult.ID, DkrClient)).Single());
                 }
+
+                WriteExitCodeError(exitCode);
             }
         }
     }

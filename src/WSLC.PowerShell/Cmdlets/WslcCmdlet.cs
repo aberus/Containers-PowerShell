@@ -179,6 +179,23 @@ public abstract class WslcCmdlet : PSCmdlet
 
     #endregion
 
+    #region Exit codes
+
+    /// <summary>
+    /// Reports a non-zero exit code of an attached container or process as an error, as
+    /// Wait-Container does. It does not end the pipeline, so the other inputs still run.
+    /// </summary>
+    protected void WriteExitCodeError(long exitCode)
+    {
+        if (exitCode != 0)
+        {
+            WriteError(new ErrorRecord(
+                new ContainerProcessExitException(exitCode), "ContainerProcessFailed", ErrorCategory.NotSpecified, null));
+        }
+    }
+
+    #endregion
+
     #region Progress reporting
 
     protected int GetNextProgressId()

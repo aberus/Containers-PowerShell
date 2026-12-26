@@ -122,6 +122,7 @@ public class StartContainerProcess : SingleContainerOperationCmdlet
                 forwardInput: Input);
 
             WriteVerbose("Exit Code: " + exitCode);
+            WriteExitCodeError(exitCode);
         }
     }
 

@@ -39,7 +39,7 @@ Exec-Container
 
 ## DESCRIPTION
 
-Starts a new process with the given command in the specified container. Aliased as "Exec-Container".
+Starts a new process with the given command in the specified container. Aliased as "Exec-Container". Unless -Detached is given, waits for the command to finish, and reports a non-zero exit code as an error.
 
 ## EXAMPLES
 

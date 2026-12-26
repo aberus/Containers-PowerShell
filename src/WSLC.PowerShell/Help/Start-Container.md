@@ -93,7 +93,7 @@ HelpMessage: ''
 
 ### -Attach
 
-Writes the container’s output to the console and waits until its init process exits.
+Writes the container’s output to the console and waits until its init process exits. A non-zero exit code is reported as an error.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

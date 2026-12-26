@@ -55,7 +55,7 @@ PS C:\> Start-Container $myContainer
 
 ### -Attach
 
-If set attaches STDOUT, STDERR and reports to the console.
+If set attaches STDOUT, STDERR and reports to the console. Waits for the container to exit, and reports a non-zero exit code as an error.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

@@ -67,18 +67,20 @@ public class StartContainer : MultiContainerOperationCmdlet
 
             var cDetail = await DkrClient.Containers.InspectContainerAsync(id);
 
-            await ContainerOperations.StartContainerAsync(
+            var exitCode = await ContainerOperations.StartContainerAsync(
                 DkrClient,
                 id,
                 attachParams,
                 cDetail.Config.Tty,
-                null,
+                cDetail.HostConfig?.AutoRemove == true,
                 CmdletCancellationToken);
 
             if (PassThru)
             {
                 WriteObject((await ContainerOperations.GetContainersByIdOrNameAsync(id, DkrClient)).Single());
             }
+
+            WriteExitCodeError(exitCode);
         }
     }
 

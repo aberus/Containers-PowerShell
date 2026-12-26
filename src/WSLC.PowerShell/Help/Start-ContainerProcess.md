@@ -4,7 +4,7 @@ external help file: WSLC.PowerShell.dll-Help.xml
 HelpUri: https://github.com/aberus/Containers-PowerShell/blob/master/src/WSLC.PowerShell/Help/Start-ContainerProcess.md
 Locale: en-US
 Module Name: WSLC
-ms.date: 09/29/2026
+ms.date: 12/26/2026
 PlatyPS schema version: 2024-05-01
 title: Start-ContainerProcess
 ---
@@ -39,7 +39,7 @@ This cmdlet has the following aliases: "Exec-Container".
 
 ## DESCRIPTION
 
-Runs a command inside a container that is already running, the way `wslc container exec` does. The output is streamed to the console unless -Detached is given.
+Runs a command inside a container that is already running, the way `wslc container exec` does. The output is streamed to the console unless -Detached is given. When it is, a non-zero exit code of the command is reported as an error.
 
 ## EXAMPLES
 
