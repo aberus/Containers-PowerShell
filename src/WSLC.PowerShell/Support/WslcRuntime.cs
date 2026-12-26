@@ -263,6 +263,23 @@ internal static class WslcRuntime
     }
 
     /// <summary>
+    /// Starts a container, which may have run before.
+    /// </summary>
+    public static void StartContainer(Container container)
+    {
+        // The init process of a container that has exited still holds the handle of that run,
+        // and Start() then starts the container but throws instead of attaching to the new
+        // run. Closing the process releases the handle and keeps its event handlers. Can go
+        // once the SDK does this itself: https://github.com/microsoft/WSL/issues/42522
+        if (container.State == ContainerState.Exited)
+        {
+            container.InitProcess.Dispose();
+        }
+
+        container.Start();
+    }
+
+    /// <summary>
     /// Whether an SDK error means the container no longer exists: never there, or deleted
     /// (SDK 3.0 reports the latter separately, as ContainerDeleted).
     /// </summary>

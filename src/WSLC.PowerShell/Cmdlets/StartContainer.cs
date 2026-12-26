@@ -85,13 +85,13 @@ public class StartContainer : MultiContainerOperationCmdlet
                 await ProcessOperations.AttachToHostAsync(
                     container.InitProcess,
                     Host.UI,
-                    container.Start,
+                    () => WslcRuntime.StartContainer(container),
                     CmdletCancellationToken,
                     forwardInput: Input);
             }
             else
             {
-                container.Start();
+                WslcRuntime.StartContainer(container);
             }
 
             if (PassThru)

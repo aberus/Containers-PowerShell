@@ -157,7 +157,7 @@ public sealed class ContainerJob : Job2
                 error.Add,
                 () =>
                 {
-                    container.Start();
+                    WslcRuntime.StartContainer(container);
                     SetJobState(JobState.Running);
                     started.SetResult();
                 },

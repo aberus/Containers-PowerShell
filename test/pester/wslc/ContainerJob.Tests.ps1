@@ -3,7 +3,7 @@
 
 <#
 .DESCRIPTION
-    Tests pulling missing images, attached output, and running WSLC containers as jobs. Needs
+    Tests pulling missing images, attached output, restarting, and running WSLC containers as jobs. Needs
     WSL 3.0 or later, internet access, and the module built by build.ps1.
 
     Everything runs in a session of its own. Pass @session to every command that takes it:
@@ -84,6 +84,46 @@ Describe 'Attached output' {
         }
 
         $output | Should -Contain "<$([char]0x10D)>"
+    }
+}
+
+Describe 'A container that has exited' {
+    BeforeAll {
+        # Counts its runs in a file.
+        $container = New-WslcContainer alpine @session -Name restarted -Command sh, -c, 'echo run >> /runs; wc -l < /runs'
+        function Wait-Exit { Wait-WslcContainer restarted @session -ErrorAction Stop }
+    }
+
+    It 'can be started again by name' {
+        Start-WslcContainer restarted @session -ErrorAction Stop
+        Wait-Exit
+        Start-WslcContainer restarted @session -ErrorAction Stop
+        Wait-Exit
+    }
+
+    It 'can be started again from the object that created it' {
+        $container | Start-WslcContainer @session -ErrorAction Stop
+        Wait-Exit
+        $container | Start-WslcContainer @session -ErrorAction Stop
+        Wait-Exit
+    }
+
+    It 'can be started again with -Attach' {
+        Start-WslcContainer restarted @session -Attach -ErrorAction Stop
+        (Get-WslcContainer restarted @session).State | Should -Be 'Exited'
+    }
+
+    It 'can be started again as a job, which returns the output of that run only' {
+        Start-WslcContainer restarted @session -AsJob -ErrorAction Stop | Receive-Job -Wait | Should -Be '6'
+        $container | Start-WslcContainer @session -AsJob -ErrorAction Stop | Receive-Job -Wait | Should -Be '7'
+    }
+
+    It 'is not affected by starting it while it runs' {
+        $running = New-WslcContainer alpine @session -Command sleep, 100
+        $running | Start-WslcContainer @session -ErrorAction Stop
+        try { $running | Start-WslcContainer @session -ErrorAction Stop } catch { }
+        $running.State | Should -Be 'Running'
+        $running.InitProcess.State | Should -Be 'Running'
     }
 }
 
