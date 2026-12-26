@@ -100,8 +100,9 @@ The tests need Pester 5 or later and the modules built by `build.ps1`:
 Invoke-Pester .\test\pester\docker, .\test\pester\wslc
 ```
 
-Those for Docker only cover connecting with TLS, and need no engine. Those for WSLC need WSL, and
-run in a temporary session of their own.
+The container tests for Docker use the engine that the `docker` command would use, which has to run
+Linux containers, and are skipped when there is none. Those for WSLC need WSL, and run in a
+temporary session of their own.
 
 ### Help files
 

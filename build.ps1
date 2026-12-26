@@ -17,7 +17,7 @@ its help markdown does not match its cmdlets.
 #>
 [CmdletBinding()]
 param(
-    # Also package the Docker module into testRepo and install it from there for the current user.
+    # Also install the Docker module for the current user of PowerShell 7.
     [switch] $Install
 )
 
@@ -109,14 +109,24 @@ Build-Module Docker
 Build-Module WSLC
 
 if ($Install) {
-    $repository = Join-Path $PSScriptRoot 'testRepo'
-    $null = New-Item -ItemType Directory -Force -Path $repository
-    # A version that is already in the repository cannot be published again.
-    Remove-Item (Join-Path $repository 'Docker.*.nupkg')
+    # Modules can only be installed from a repository, so this registers one for the moment.
+    $folder = Join-Path $PSScriptRoot 'bin\repository'
+    if (Test-Path $folder) {
+        Remove-Item $folder -Recurse -Force
+    }
 
-    Register-PSResourceRepository -Name test -Uri $repository -Trusted -Force
-    Publish-PSResource -Path (Join-Path $PSScriptRoot 'bin\Docker') -Repository test
-    Install-PSResource -Name Docker -Repository test -Reinstall
+    $null = New-Item -ItemType Directory -Path $folder
+    $repository = "docker-build-$PID"
+    Register-PSResourceRepository -Name $repository -Uri $folder -Trusted
+    try {
+        Publish-PSResource -Path (Join-Path $PSScriptRoot 'bin\Docker') -Repository $repository
+        Install-PSResource -Name Docker -Repository $repository -Reinstall
+    }
+    finally {
+        Unregister-PSResourceRepository -Name $repository
+    }
+
+    Get-InstalledPSResource -Name Docker | Sort-Object Version | Select-Object -Last 1
 }
 
 # To regenerate a module's help markdown from scratch (this discards the hand-written prose):
