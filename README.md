@@ -44,7 +44,8 @@ Import-Module .\bin\WSLC\WSLC.psd1
 ```
 
 `./build.ps1 -Install` also installs both modules for the current user of PowerShell 7. Close other
-windows that have them loaded first.
+windows that have them loaded first. To keep the packages in a repository of your own, which has to
+be a local folder, use `./build.ps1 -Repository <name>`.
 
 ## Usage
 

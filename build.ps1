@@ -14,14 +14,26 @@ its help markdown does not match its cmdlets.
 
 .EXAMPLE
 ./build.ps1 -Install
+
+.EXAMPLE
+./build.ps1 -Repository Local
 #>
 [CmdletBinding()]
 param(
     # Also install both modules for the current user of PowerShell 7.
-    [switch] $Install
+    [switch] $Install,
+
+    # Install through this registered repository, which has to be a local folder, instead of a
+    # temporary one. The packages stay in it, replacing any of the same version. Implies -Install.
+    [string] $Repository
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Checked before building, and so that the modules are never published online.
+if ($Repository -and !(Get-PSResourceRepository -Name $Repository).Uri.IsFile) {
+    throw "The repository '$Repository' is not a local folder."
+}
 
 function Build-Module([string] $Name) {
     $source = Join-Path $PSScriptRoot "src\$Name.PowerShell"
@@ -108,27 +120,51 @@ function Build-Module([string] $Name) {
 Build-Module Docker
 Build-Module WSLC
 
-if ($Install) {
-    # Modules can only be installed from a repository, so this registers one for the moment.
-    $folder = Join-Path $PSScriptRoot 'bin\repository'
-    if (Test-Path $folder) {
-        Remove-Item $folder -Recurse -Force
+if ($Install -or $Repository) {
+    $names = 'Docker', 'WSLC'
+
+    # Modules can only be installed from a repository, so without one this registers a
+    # temporary one.
+    $source = $Repository
+    if ($Repository) {
+        $folder = (Get-PSResourceRepository -Name $Repository).Uri.LocalPath
+    }
+    else {
+        $source = "docker-build-$PID"
+        $folder = Join-Path $PSScriptRoot 'bin\repository'
+        if (Test-Path $folder) {
+            Remove-Item $folder -Recurse -Force
+        }
     }
 
-    $null = New-Item -ItemType Directory -Path $folder
-    $repository = "docker-build-$PID"
-    Register-PSResourceRepository -Name $repository -Uri $folder -Trusted
+    $null = New-Item -ItemType Directory -Path $folder -Force
+    if (!$Repository) {
+        Register-PSResourceRepository -Name $source -Uri $folder
+    }
+
     try {
-        foreach ($name in 'Docker', 'WSLC') {
-            Publish-PSResource -Path (Join-Path $PSScriptRoot "bin\$name") -Repository $repository
-            Install-PSResource -Name $name -Repository $repository -Reinstall
+        foreach ($name in $names) {
+            # A version that is already in the repository cannot be published again.
+            $version = (Import-PowerShellDataFile (Join-Path $PSScriptRoot "bin\$name\$name.psd1")).ModuleVersion
+            $package = Join-Path $folder "$name.$version.nupkg"
+            if (Test-Path $package) {
+                Remove-Item $package
+            }
+
+            Publish-PSResource -Path (Join-Path $PSScriptRoot "bin\$name") -Repository $source
+        }
+
+        foreach ($name in $names) {
+            Install-PSResource -Name $name -Repository $source -Reinstall -TrustRepository
         }
     }
     finally {
-        Unregister-PSResourceRepository -Name $repository
+        if (!$Repository) {
+            Unregister-PSResourceRepository -Name $source
+        }
     }
 
-    foreach ($name in 'Docker', 'WSLC') {
+    foreach ($name in $names) {
         Get-InstalledPSResource -Name $name | Sort-Object Version | Select-Object -Last 1
     }
 }
