@@ -61,7 +61,7 @@ Get-Container
 
 The cmdlets connect to the engine that the `docker` command would use: the one in `DOCKER_HOST`,
 else the current Docker context, else the local engine. Use `-HostAddress` or `-Context` to
-choose another. `-Context` has no effect while `DOCKER_HOST` is set.
+choose another.
 
 ### WSLC
 

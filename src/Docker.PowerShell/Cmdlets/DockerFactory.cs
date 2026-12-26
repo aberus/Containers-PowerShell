@@ -14,10 +14,10 @@ public static class DockerFactory
     /// <summary>
     /// Creates a Docker client. Connection precedence follows the Docker CLI:
     /// <list type="number">
-    /// <item>an explicit host (<paramref name="dockerHost"/> parameter or the
-    /// <c>DOCKER_HOST</c> environment variable) wins over everything;</item>
-    /// <item>otherwise a named docker context (<paramref name="context"/> parameter or the
-    /// <c>DOCKER_CONTEXT</c> environment variable) is used;</item>
+    /// <item>the <paramref name="dockerHost"/> parameter;</item>
+    /// <item>the <paramref name="context"/> parameter;</item>
+    /// <item>the <c>DOCKER_HOST</c> environment variable;</item>
+    /// <item>the <c>DOCKER_CONTEXT</c> environment variable;</item>
     /// <item>otherwise the builder resolves the active context, then the OS-specific
     /// default endpoint (npipe on Windows, unix socket on Linux/macOS).</item>
     /// </list>
@@ -29,8 +29,13 @@ public static class DockerFactory
     /// </summary>
     public static DockerClient CreateClient(string dockerHost, string context, string certificateLocation)
     {
-        dockerHost ??= Environment.GetEnvironmentVariable("DOCKER_HOST");
-        context ??= Environment.GetEnvironmentVariable("DOCKER_CONTEXT");
+        // The environment only applies when neither parameter was given, so that -Context wins
+        // over DOCKER_HOST.
+        if (string.IsNullOrWhiteSpace(dockerHost) && string.IsNullOrWhiteSpace(context))
+        {
+            dockerHost = Environment.GetEnvironmentVariable("DOCKER_HOST");
+            context = Environment.GetEnvironmentVariable("DOCKER_CONTEXT");
+        }
 
         // https://docs.docker.com/reference/api/engine/
         var builder = new DockerClientBuilder().WithAuthProvider(AsyncUploadHandler.Provider);
